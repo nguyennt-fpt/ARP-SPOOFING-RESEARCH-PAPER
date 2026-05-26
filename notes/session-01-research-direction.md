@@ -14,7 +14,7 @@
 Sau khi phân tích landscape 2023–2025:
 
 - **Direction B đơn thuần (ARP-specific features) không còn đủ mới.** Đã có ít nhất 5 bài 2023–2025 làm điều này (IEEE 2025 Behavioral Analysis, Springer 2024, ARP-PROBE 2023, arXiv 2507.21087).
-- **Gap còn mở:** Các model hiện tại không phân biệt được **VM guest traffic (bridged mode)** với ARP spoofing → false positive rate cao trên môi trường có VM. Bài Hindawi 2022 xác nhận gap này nhưng giải pháp là rule-based, chưa có ML approach.
+- **Gap còn mở:** Các model hiện tại không phân biệt được **VM guest traffic (VMware Host-Only, VMnet1)** với ARP spoofing → false positive rate cao trên môi trường có VM. Bài Hindawi 2022 xác nhận gap này nhưng giải pháp là rule-based, chưa có ML approach.
 
 ---
 
@@ -26,7 +26,7 @@ Sau khi phân tích landscape 2023–2025:
 
 ### Core claim của paper
 
-> Existing ML-based ARP detectors generate high false positives when VM guests operate in bridged mode. We propose an ARP-specific feature set that captures protocol-level behavioral differences between legitimate VM traffic and spoofing attacks, reducing FPR_VM while maintaining detection accuracy.
+> Existing ML-based ARP detectors generate high false positives when VM guests operate in a Host-Only network (VMware VMnet1). We propose an ARP-specific feature set that captures protocol-level behavioral differences between legitimate VM traffic and spoofing attacks, reducing FPR_VM while maintaining detection accuracy.
 
 ---
 

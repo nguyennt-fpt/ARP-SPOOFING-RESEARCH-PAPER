@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tổng Quan Dự Án — Phát Hiện ARP Spoofing Nhận Biết VM</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #222636;
+      --border: #2e3248;
+      --accent: #5b8def;
+      --accent2: #7c6af7;
+      --green: #3ecf8e;
+      --yellow: #f5c542;
+      --red: #f0636a;
+      --text: #e2e8f0;
+      --muted: #7a86a5;
+      --code-bg: #161927;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      padding: 2rem 1rem;
+    }
+
+    .container { max-width: 1100px; margin: 0 auto; }
+
+    /* ── Header ── */
+    .header {
+      background: linear-gradient(135deg, #1a1d27 0%, #1e2235 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2.5rem 2.5rem 2rem;
+      margin-bottom: 2rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .header::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+    }
+    .header-meta { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.3rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .badge-blue  { background: rgba(91,141,239,.18); color: #7eb3ff; border: 1px solid rgba(91,141,239,.3); }
+    .badge-green { background: rgba(62,207,142,.15); color: #3ecf8e; border: 1px solid rgba(62,207,142,.3); }
+    .badge-purple{ background: rgba(124,106,247,.18); color: #a392ff; border: 1px solid rgba(124,106,247,.3); }
+    .badge-yellow{ background: rgba(245,197,66,.15); color: #f5c542; border: 1px solid rgba(245,197,66,.3); }
+
+    h1 { font-size: 1.65rem; font-weight: 700; color: #fff; margin-bottom: 0.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .rq-box {
+      margin-top: 1.5rem;
+      background: var(--code-bg);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.2rem;
+      font-size: 0.93rem;
+      color: #c8d6f0;
+      font-style: italic;
+    }
+    .rq-label { font-style: normal; font-weight: 700; color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; display: block; margin-bottom: 0.3rem; }
+
+    /* ── Grid layout ── */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+    @media (max-width: 768px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+    .card-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 1rem;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .card-title .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .dot-blue   { background: var(--accent); }
+    .dot-green  { background: var(--green); }
+    .dot-purple { background: var(--accent2); }
+    .dot-yellow { background: var(--yellow); }
+    .dot-red    { background: var(--red); }
+
+    /* ── Metric boxes ── */
+    .metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+    @media (max-width: 600px) { .metric-grid { grid-template-columns: 1fr 1fr; } }
+
+    .metric {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.1rem 1rem;
+      text-align: center;
+    }
+    .metric-val { font-size: 1.9rem; font-weight: 800; line-height: 1.1; }
+    .metric-val.green  { color: var(--green); }
+    .metric-val.blue   { color: var(--accent); }
+    .metric-val.yellow { color: var(--yellow); }
+    .metric-val.purple { color: var(--accent2); }
+    .metric-val.red    { color: var(--red); }
+    .metric-label { font-size: 0.78rem; color: var(--muted); margin-top: 0.3rem; }
+
+    /* ── Tables ── */
+    .section { margin-bottom: 2rem; }
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 1rem;
+      padding-bottom: 0.6rem;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 0.6rem;
+    }
+    .section-title .icon { font-size: 1.1rem; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th {
+      background: var(--surface2);
+      color: var(--muted);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.6rem 0.9rem;
+      text-align: left;
+    }
+    td { padding: 0.6rem 0.9rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,0.025); }
+
+    .tag {
+      display: inline-block;
+      padding: 0.15rem 0.6rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .tag-attack  { background: rgba(240,99,106,.2); color: #ff8085; }
+    .tag-normal  { background: rgba(62,207,142,.15); color: #3ecf8e; }
+    .tag-vm      { background: rgba(124,106,247,.2); color: #b0a0ff; }
+    .tag-train   { background: rgba(91,141,239,.15); color: #7eb3ff; }
+    .tag-test    { background: rgba(245,197,66,.15); color: #f5d470; }
+    .tag-ratio   { background: rgba(91,141,239,.12); color: #7eb3ff; }
+    .tag-binary  { background: rgba(62,207,142,.12); color: #3ecf8e; }
+    .tag-count   { background: rgba(245,197,66,.12); color: #f5c542; }
+
+    /* ── Progress tracker ── */
+    .chapter-list { display: flex; flex-direction: column; gap: 0.5rem; }
+    .chapter-item {
+      display: flex; align-items: center; gap: 0.85rem;
+      padding: 0.7rem 1rem;
+      background: var(--surface2);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+    .ch-status { font-size: 1rem; flex-shrink: 0; }
+    .ch-name { font-weight: 600; color: #c8d6f0; }
+    .ch-words { margin-left: auto; font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
+    .ch-done  .ch-name { color: var(--green); }
+    .ch-prog  .ch-name { color: var(--yellow); }
+    .ch-todo  .ch-name { color: var(--muted); }
+
+    /* ── Eval cards ── */
+    .eval-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 1rem; }
+    @media (max-width: 700px) { .eval-grid { grid-template-columns: 1fr; } }
+    .eval-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.2rem;
+    }
+    .eval-id {
+      font-size: 1.5rem; font-weight: 800; margin-bottom: 0.3rem;
+    }
+    .eval-name { font-size: 0.8rem; color: var(--muted); margin-bottom: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+    .eval-body { font-size: 0.85rem; color: #b0bcd4; line-height: 1.65; }
+    .eval-metric {
+      margin-top: 0.7rem;
+      background: var(--code-bg);
+      border-radius: 6px;
+      padding: 0.5rem 0.7rem;
+      font-size: 0.8rem;
+      font-family: 'Cascadia Code', 'Consolas', monospace;
+      color: var(--accent);
+    }
+    .e1 .eval-id { color: var(--accent); }
+    .e2 .eval-id { color: var(--green); }
+    .e3 .eval-id { color: var(--accent2); }
+
+    /* ── Insight boxes ── */
+    .insight {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.1rem 1.3rem;
+      margin-bottom: 0.9rem;
+      font-size: 0.87rem;
+    }
+    .insight-label {
+      font-size: 0.72rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      margin-bottom: 0.5rem;
+    }
+    .insight p { color: #b8c6e0; line-height: 1.65; }
+    .insight-blue  .insight-label { color: var(--accent); }
+    .insight-green .insight-label { color: var(--green); }
+    .insight-purple .insight-label { color: var(--accent2); }
+    .insight-yellow .insight-label { color: var(--yellow); }
+
+    /* ── Next steps ── */
+    .todo-list { list-style: none; }
+    .todo-list li {
+      display: flex; align-items: flex-start; gap: 0.8rem;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    .todo-list li:last-child { border-bottom: none; }
+    .todo-num {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      width: 1.6rem; height: 1.6rem;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.72rem; font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 0.1rem;
+    }
+    .todo-text { color: #c8d6f0; }
+    .todo-text em { color: var(--accent); font-style: normal; font-weight: 600; }
+
+    code {
+      font-family: 'Cascadia Code', 'Consolas', monospace;
+      background: var(--code-bg);
+      padding: 0.1em 0.4em;
+      border-radius: 4px;
+      font-size: 0.85em;
+      color: #a8c8ff;
+    }
+
+    .warn-box {
+      background: rgba(245,197,66,.07);
+      border: 1px solid rgba(245,197,66,.3);
+      border-radius: 8px;
+      padding: 0.9rem 1.1rem;
+      font-size: 0.85rem;
+      color: #f5d470;
+      margin-top: 0.5rem;
+    }
+    .warn-box strong { color: var(--yellow); }
+
+    /* ── Lang switcher ── */
+    .lang-bar {
+      display: flex; justify-content: flex-end; margin-bottom: 1rem;
+    }
+    .lang-bar a {
+      display: inline-block;
+      padding: 0.3rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      transition: color .15s, border-color .15s;
+    }
+    .lang-bar a:hover { color: var(--text); border-color: var(--accent); }
+    .lang-bar a.active { background: rgba(91,141,239,.18); color: #7eb3ff; border-color: rgba(91,141,239,.4); }
+    .lang-bar .sep { color: var(--border); padding: 0 0.3rem; line-height: 2; }
+
+    /* ── Footer ── */
+    .footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.78rem;
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ── Lang switcher ── -->
+  <div class="lang-bar">
+    <a href="project-overview.html">🇬🇧 English</a>
+    <span class="sep">|</span>
+    <a href="project-overview-vi.html" class="active">🇻🇳 Tiếng Việt</a>
+  </div>
+
+  <!-- ══ HEADER ══ -->
+  <div class="header">
+    <div class="header-meta">
+      <span class="badge badge-blue">Bài báo IEEE Conference</span>
+      <span class="badge badge-purple">~4,000 từ · 6 trang</span>
+      <span class="badge badge-green">Cả 3 Gates: GO ✓</span>
+      <span class="badge badge-yellow">Full Study: Chưa chạy</span>
+    </div>
+    <h1>Phát Hiện ARP Spoofing Nhận Biết VM Sử Dụng ML trong Môi Trường LAN</h1>
+    <div class="subtitle">Khoa học máy tính — Bảo mật mạng / ML for Security &nbsp;·&nbsp; Mục tiêu: IEEE TBD &nbsp;·&nbsp; Tác giả: Thanh Nguyễn và cộng sự, 2026</div>
+    <div class="rq-box">
+      <span class="rq-label">Câu hỏi nghiên cứu</span>
+      Bộ 10 đặc trưng hành vi ARP có giúp giảm FPR trên traffic VM hợp lệ (VMware Host-Only, VMnet1) trong khi vẫn duy trì F1 &gt; 0.93 trên phát hiện tấn công hay không?
+    </div>
+  </div>
+
+  <!-- ══ KEY METRICS ══ -->
+  <div class="metric-grid">
+    <div class="metric">
+      <div class="metric-val green">0.944</div>
+      <div class="metric-label">F1 macro (pilot, kiểm định 5-fold CV)</div>
+    </div>
+    <div class="metric">
+      <div class="metric-val red">0.148</div>
+      <div class="metric-label">F1 — chỉ dùng OUI (F6 đơn lẻ)</div>
+    </div>
+    <div class="metric">
+      <div class="metric-val green">+0.852</div>
+      <div class="metric-label">Chênh lệch: Full model so với OUI-only</div>
+    </div>
+    <div class="metric">
+      <div class="metric-val blue">34</div>
+      <div class="metric-label">Windows (pilot, 3 nhãn lớp)</div>
+    </div>
+    <div class="metric">
+      <div class="metric-val yellow">48,946</div>
+      <div class="metric-label">Gói ARP (CICIoT2023)</div>
+    </div>
+    <div class="metric">
+      <div class="metric-val purple">10</div>
+      <div class="metric-label">Đặc trưng hành vi (F1–F10)</div>
+    </div>
+  </div>
+
+  <!-- ══ CORE NOVELTY + GAP ══ -->
+  <div class="grid-2">
+    <div>
+      <div class="insight insight-blue">
+        <div class="insight-label">🎯 Điểm mới cốt lõi</div>
+        <p>Tái định nghĩa bài toán thành <strong>3 lớp: NORMAL / NORMAL_VM / ATTACK</strong>. Các nghiên cứu trước xem toàn bộ ARP lành tính là một lớp. Bộ 10 đặc trưng hành vi phân biệt traffic VM với tấn công <em>mà không cần OUI nhà sản xuất làm đầu vào</em>.</p>
+      </div>
+      <div class="insight insight-green">
+        <div class="insight-label">🔍 Khoảng trống nghiên cứu</div>
+        <p>Các detector ARP dựa trên ML hiện tại đạt độ chính xác cao trong testbed kiểm soát nhưng sinh nhiều false positive trong môi trường có VM — vì được huấn luyện trên dữ liệu không có traffic VM. Chưa có nghiên cứu nào giải quyết trực tiếp vấn đề này. Sự kiện khởi động VM (GARP burst) về mặt hành vi không thể phân biệt với tấn công khi dùng các bộ đặc trưng hiện có.</p>
+      </div>
+    </div>
+    <div>
+      <div class="insight insight-yellow">
+        <div class="insight-label">💡 Kết Quả Ablation F6</div>
+        <p>Tất cả VM trên cùng hypervisor chia sẻ OUI <code>00:0C:29</code> (VMware) → F6=1 cho mọi window trên mọi lớp. F6-only F1 = <strong>0.148</strong> (gần như ngẫu nhiên). E3 dự kiến: ΔFPR_VM≈0, ΔMacro-F1≈0 khi bỏ F6. Các đặc trưng hành vi F1–F5, F7–F10 là đủ mà không cần tín hiệu nhận diện thiết bị.</p>
+      </div>
+      <div class="insight insight-purple">
+        <div class="insight-label">🏗️ Ưu điểm kiến trúc</div>
+        <p>Chỉ cần thu thập traffic thụ động qua <code>tshark</code> trên bất kỳ máy nào trong mạng. Không cần quyền truy cập cơ sở hạ tầng AP. Khác với Jeong et al. (Hindawi 2022) yêu cầu truy cập AP OpenWrt + bảng DHCP + AssocList.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ CONTRIBUTIONS ══ -->
+  <div class="section">
+    <div class="section-title"><span class="icon">🏆</span> Ba Đóng Góp Chính</div>
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-title"><span class="dot dot-blue"></span>C1 — Thiết kế đặc trưng</div>
+        Bộ 10 đặc trưng hành vi ARP phân biệt traffic VM với tấn công <strong>không cần tín hiệu nhận diện thiết bị</strong>. Chỉ dùng đặc trưng ratio/binary — không dùng giá trị tuyệt đối — đảm bảo ổn định khi chuyển môi trường.
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="dot dot-green"></span>C2 — Kết quả thực nghiệm</div>
+        Giảm FPR_VM <strong>&gt;80%</strong>; F1 &gt; 0.93 trên phát hiện tấn công. Pilot: F1 macro = 0.944 (34 windows, 5-fold CV). Kết quả đầy đủ chờ thực nghiệm E1/E2/E3.
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="dot dot-purple"></span>C3 — Giao thức đánh giá</div>
+        <strong>Testbed 3 lớp đầu tiên</strong> (NORMAL / NORMAL_VM / ATTACK) với phân chia theo kịch bản. Loại bỏ data leakage theo công cụ xuất hiện trong các đánh giá chia ngẫu nhiên.
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ FEATURES ══ -->
+  <div class="section">
+    <div class="section-title"><span class="icon">📐</span> Bộ Đặc Trưng — F1–F10 (Cửa sổ trượt T = 30 giây, tổng hợp theo MAC)</div>
+    <div class="card" style="padding:0; overflow:hidden;">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Đặc trưng</th>
+            <th>Công thức / Mô tả</th>
+            <th>Loại</th>
+            <th>Lý do hành vi</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>F1</strong></td>
+            <td>Tỉ lệ Reply/Request</td>
+            <td><code>n_reply / (n_request + 1)</code></td>
+            <td><span class="tag tag-ratio">Ratio</span></td>
+            <td>VM ≈ thấp (gửi request); Attacker &gt;&gt; cao (chỉ gửi reply)</td>
+          </tr>
+          <tr>
+            <td><strong>F2</strong></td>
+            <td>Tỉ lệ reply không có request</td>
+            <td><code>n_unsolicited / n_reply</code></td>
+            <td><span class="tag tag-ratio">Ratio</span></td>
+            <td>Reply giả mạo không có request tương ứng</td>
+          </tr>
+          <tr>
+            <td><strong>F3</strong></td>
+            <td>Tỉ lệ Gratuitous ARP</td>
+            <td><code>n_gratuitous / window_size</code> (chuẩn hoá)</td>
+            <td><span class="tag tag-ratio">Ratio</span></td>
+            <td>GARP cao = dấu hiệu tấn công; GARP của VM = burst tạm thời</td>
+          </tr>
+          <tr>
+            <td><strong>F4</strong></td>
+            <td>Số lần thay đổi MAC-IP</td>
+            <td>Đếm số lần IP thay đổi theo MAC trong window</td>
+            <td><span class="tag tag-count">Count</span></td>
+            <td>ARP Poisoning liên tục thay đổi mapping MAC→IP</td>
+          </tr>
+          <tr>
+            <td><strong>F5</strong></td>
+            <td>Độ đa dạng IP đích</td>
+            <td><code>n_unique_dst_ip / n_reply</code></td>
+            <td><span class="tag tag-ratio">Ratio</span></td>
+            <td>Attacker đa mục tiêu chiếm ≥2 IP; host bình thường = 1 IP</td>
+          </tr>
+          <tr style="background: rgba(240,99,106,.04)">
+            <td><strong>F6</strong></td>
+            <td>Cờ OUI nhà sản xuất</td>
+            <td>Tiền tố OUI của VMware/VBox/QEMU</td>
+            <td><span class="tag tag-binary">Binary</span></td>
+            <td><strong>⚠ Bằng chứng phủ định:</strong> F6=1 cho MỌI window (Victim, Guest, Attacker đều dùng 00:0C:29). Hằng số — không phân biệt được. F6-only F1=0.148.</td>
+          </tr>
+          <tr>
+            <td><strong>F7</strong></td>
+            <td>Độ ổn định IP nguồn</td>
+            <td>IP không đổi trong suốt window</td>
+            <td><span class="tag tag-binary">Binary</span></td>
+            <td>Attacker xoay MAC vẫn thể hiện hành vi ATTACK trên từng MAC mới</td>
+          </tr>
+          <tr>
+            <td><strong>F8</strong></td>
+            <td>Tỉ lệ Reply-Request có cặp</td>
+            <td><code>n_paired / n_reply</code></td>
+            <td><span class="tag tag-ratio">Ratio</span></td>
+            <td>Reply hợp lệ đi sau request; reply giả mạo không có cặp</td>
+          </tr>
+          <tr>
+            <td><strong>F9</strong></td>
+            <td>Burst ARP đầu window</td>
+            <td><code>n_arp_first_5s / n_arp_total</code></td>
+            <td><span class="tag tag-ratio">Ratio</span></td>
+            <td>Burst VM chiếm ≤⅓ window 30s; kéo dài = tấn công</td>
+          </tr>
+          <tr>
+            <td><strong>F10</strong></td>
+            <td>Một MAC cho mỗi IP</td>
+            <td>Không có MAC conflict với bất kỳ IP nào trong window</td>
+            <td><span class="tag tag-binary">Binary</span></td>
+            <td>ARP cache poisoning tạo ra MAC conflict</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="warn-box" style="margin-top:0.8rem">
+      <strong>Quy tắc thiết kế:</strong> CHỈ dùng đặc trưng ratio/binary — không dùng packet rate tuyệt đối, byte count, flow duration. Đảm bảo ổn định khi chuyển môi trường (testbed lab ↔ IoT testbed thực tế).
+    </div>
+  </div>
+
+  <!-- ══ TESTBED + SCENARIOS ══ -->
+  <div class="grid-2">
+    <div class="section">
+      <div class="section-title"><span class="icon">🖥️</span> Cấu Hình Testbed</div>
+      <div class="card" style="padding:0; overflow:hidden;">
+        <table>
+          <thead><tr><th>Thành phần</th><th>Chi tiết</th></tr></thead>
+          <tbody>
+            <tr><td>Hypervisor</td><td>VMware Workstation Pro 17.0.0</td></tr>
+            <tr><td>Chế độ mạng</td><td>Host-Only (VMnet1) — cô lập khỏi LAN vật lý</td></tr>
+            <tr><td>Subnet</td><td><code>192.168.3.0/24</code></td></tr>
+            <tr><td>Gateway</td><td><code>192.168.3.1</code> — Windows host VMnet1 (<code>00:50:56:C0:00:01</code>)</td></tr>
+            <tr><td>VM-Attacker</td><td>Kali Linux · <code>192.168.3.102</code> · <code>00:0C:29:A6:71:5E</code></td></tr>
+            <tr><td>VM-Victim</td><td>Ubuntu 22.04 · <code>192.168.3.100</code> · <code>00:0C:29:21:AF:07</code></td></tr>
+            <tr><td>VM-Guest</td><td>Ubuntu 22.04 · <code>192.168.3.101</code> · <code>00:0C:29:90:95:30</code></td></tr>
+            <tr><td>Công cụ capture</td><td>tshark trên VM-Victim (chế độ promiscuous)</td></tr>
+            <tr><td>OUI tất cả VM</td><td><code>00:0C:29</code> (VMware) — F6 = hằng số trên mọi lớp</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title"><span class="icon">🧪</span> 9 Kịch Bản — Phân Chia Train/Test</div>
+      <div class="card" style="padding:0; overflow:hidden;">
+        <table>
+          <thead><tr><th>ID</th><th>Loại</th><th>Công cụ</th><th>Nhãn</th><th>Tập</th></tr></thead>
+          <tbody>
+            <tr><td><strong>S1</strong></td><td>Tấn công</td><td>arpspoof</td><td><span class="tag tag-attack">ATTACK</span></td><td><span class="tag tag-train">Train</span></td></tr>
+            <tr><td><strong>S2</strong></td><td>Tấn công</td><td>ettercap</td><td><span class="tag tag-attack">ATTACK</span></td><td><span class="tag tag-train">Train</span></td></tr>
+            <tr><td><strong>S3</strong></td><td>Tấn công</td><td>bettercap</td><td><span class="tag tag-attack">ATTACK</span></td><td><span class="tag tag-test">Test only</span></td></tr>
+            <tr><td><strong>S4</strong></td><td>Tấn công</td><td>Scapy custom</td><td><span class="tag tag-attack">ATTACK</span></td><td><span class="tag tag-test">Test only</span></td></tr>
+            <tr><td><strong>S5</strong></td><td>Bình thường</td><td>Browse, ping</td><td><span class="tag tag-normal">NORMAL</span></td><td><span class="tag tag-train">Train</span></td></tr>
+            <tr><td><strong>S6</strong></td><td>Bình thường</td><td>Multi-host, DHCP</td><td><span class="tag tag-normal">NORMAL</span></td><td><span class="tag tag-train">Train</span></td></tr>
+            <tr><td><strong>S7</strong></td><td>VM Guest</td><td>VM bật, idle</td><td><span class="tag tag-vm">NORMAL_VM</span></td><td><span class="tag tag-train">Train</span></td></tr>
+            <tr><td><strong>S8</strong></td><td>VM Guest</td><td>VM khởi động lại ×N</td><td><span class="tag tag-vm">NORMAL_VM</span></td><td><span class="tag tag-test">Test only</span></td></tr>
+            <tr><td><strong>S9</strong></td><td>Hỗn hợp</td><td>S6 + S7 đồng thời</td><td>Mixed</td><td><span class="tag tag-test">Test only</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ EVALUATION PROTOCOL ══ -->
+  <div class="section">
+    <div class="section-title"><span class="icon">📊</span> Giao Thức Đánh Giá</div>
+    <div class="eval-grid">
+      <div class="eval-card e1">
+        <div class="eval-id">E1</div>
+        <div class="eval-name">Đánh giá chính</div>
+        <div class="eval-body">
+          <strong>Train:</strong> S1+S2+S5+S6+S7<br>
+          <strong>Test:</strong> S3+S4+S8+S9<br><br>
+          S3/S4 là công cụ chưa từng thấy (bettercap, Scapy) → kiểm tra khả năng tổng quát hành vi, không phải ghi nhớ công cụ. S8 = stress test khởi động lại VM, S9 = kịch bản hỗn hợp.
+        </div>
+        <div class="eval-metric">Chỉ số: FPR_VM↓ · F1_ATTACK · Macro-F1</div>
+      </div>
+      <div class="eval-card e2">
+        <div class="eval-id">E2</div>
+        <div class="eval-name">Kiểm tra đa môi trường</div>
+        <div class="eval-body">
+          <strong>Train:</strong> Testbed (tất cả kịch bản)<br>
+          <strong>Test:</strong> CICIoT2023 MITM-ArpSpoofing.pcap<br><br>
+          CICIoT2023 không có lớp VM → chỉ kiểm tra phát hiện tấn công. Khoảng cách E1→E2 = domain shift có thể định lượng (IoT ↔ LAN). Là cận dưới về khả năng chuyển đổi môi trường.
+        </div>
+        <div class="eval-metric">Chỉ số: F1_ATTACK only</div>
+      </div>
+      <div class="eval-card e3">
+        <div class="eval-id">E3</div>
+        <div class="eval-name">Nghiên cứu triệt tiêu (Ablation)</div>
+        <div class="eval-body">
+          <strong>Leave-one-out</strong> trên cả 10 đặc trưng.<br><br>
+          Dòng quan trọng: xóa F6 → ΔF1 không đáng kể (xác nhận đặc trưng hành vi quyết định ranh giới, không phải OUI). Dòng F9 → kiểm tra ảnh hưởng S8 (burst khi restart).
+        </div>
+        <div class="eval-metric">Chỉ số: ΔFPR_VM · ΔMacro-F1 khi bỏ từng đặc trưng</div>
+      </div>
+    </div>
+    <div class="warn-box" style="margin-top:1rem">
+      <strong>⚠ Bắt buộc:</strong> Baseline B1/B2/B3 phải được ĐO trực tiếp trên cùng tập test E1 (S3+S4+S8+S9) — không được ước tính từ tài liệu. Xóa tất cả số "~0.4 → ~0.07" placeholder cho đến khi có kết quả thực nghiệm đầy đủ.
+    </div>
+  </div>
+
+  <!-- ══ DATASETS ══ -->
+  <div class="section">
+    <div class="section-title"><span class="icon">🗄️</span> Dataset Sử Dụng</div>
+    <div class="card" style="padding:0; overflow:hidden;">
+      <table>
+        <thead><tr><th>Dataset</th><th>Vai trò</th><th>Dùng trong</th><th>Thống kê chính</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>Testbed (pilot/)</strong><br><code>pilot_normal.pcap</code><br><code>pilot_attack.pcap</code><br><code>pilot_vm.pcap</code></td>
+            <td>Dataset huấn luyện và kiểm tra chính</td>
+            <td>E1 (train+test) · E3 (ablation)</td>
+            <td>34 windows · NORMAL=13 · VM=11 · ATTACK=10 · VMware Host-Only VMnet1</td>
+          </tr>
+          <tr>
+            <td><strong>CICIoT2023</strong><br><code>MITM-ArpSpoofing.pcap</code></td>
+            <td>Chỉ dùng để kiểm tra đa môi trường</td>
+            <td>E2 only</td>
+            <td>48,946 gói ARP · 76 MAC duy nhất · 13,436 GARP · 553 thay đổi binding</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ══ CHAPTER PROGRESS ══ -->
+  <div class="section">
+    <div class="section-title"><span class="icon">📝</span> Tiến Độ Viết Bài — Kế Hoạch Chương</div>
+    <div class="chapter-list">
+      <div class="chapter-item ch-done">
+        <span class="ch-status">✅</span>
+        <span class="ch-name">§I — Giới thiệu (Introduction)</span>
+        <span class="ch-words">500–600 từ · ~0.75 trang</span>
+      </div>
+      <div class="chapter-item ch-done">
+        <span class="ch-status">✅</span>
+        <span class="ch-name">§II — Công trình liên quan (Related Work)</span>
+        <span class="ch-words">~350 từ · ~0.5 trang</span>
+      </div>
+      <div class="chapter-item ch-done">
+        <span class="ch-status">✅</span>
+        <span class="ch-name">§III — Thiết kế đặc trưng (Feature Design / Proposed Method)</span>
+        <span class="ch-words">900–1,000 từ · ~1.5 trang</span>
+      </div>
+      <div class="chapter-item ch-done">
+        <span class="ch-status">✅</span>
+        <span class="ch-name">§IV — Thiết lập thực nghiệm (Experimental Setup)</span>
+        <span class="ch-words">~500 từ · ~0.75 trang</span>
+      </div>
+      <div class="chapter-item ch-todo">
+        <span class="ch-status">⏳</span>
+        <span class="ch-name">§V — Kết quả (Results) &nbsp;<small style="color:var(--muted)">(đã lên kế hoạch — chờ dữ liệu E1/E2/E3)</small></span>
+        <span class="ch-words">900–1,000 từ · ~1.5 trang</span>
+      </div>
+      <div class="chapter-item ch-done">
+        <span class="ch-status">✅</span>
+        <span class="ch-name">§VI — Thảo luận (Discussion)</span>
+        <span class="ch-words">360–400 từ · ~0.5 trang</span>
+      </div>
+      <div class="chapter-item ch-done">
+        <span class="ch-status">✅</span>
+        <span class="ch-name">§VII — Kết luận (Conclusion)</span>
+        <span class="ch-words">~175 từ · ~0.25 trang</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ REVIEWER DEFENSE ══ -->
+  <div class="section">
+    <div class="section-title"><span class="icon">🛡️</span> Phòng Thủ Trước Phản Biện — Các Lập Luận Chính</div>
+    <div class="grid-2">
+      <div>
+        <div class="insight insight-purple">
+          <div class="insight-label">Phản bác: "Bạn chỉ train trên dữ liệu VM"</div>
+          <p><strong>L1:</strong> OUI đơn lẻ thất bại — F6-only F1=0.148. Tất cả VM (kể cả attacker) chia sẻ <code>00:0C:29</code>.<br>
+          <strong>L2:</strong> Tập test có công cụ chưa thấy (bettercap S3, Scapy S4) và kịch bản VM chưa thấy (restart S8).<br>
+          <strong>L3:</strong> E2 trên CICIoT2023 (không có lớp VM) xác nhận phát hiện tấn công trong môi trường hoàn toàn khác.</p>
+        </div>
+        <div class="insight insight-blue">
+          <div class="insight-label">Phản bác: Phạm vi claim "Đầu tiên gán nhãn VM traffic"</div>
+          <p>Dùng phạm vi domain cụ thể: <em>"Chưa có nghiên cứu phát hiện ARP spoofing nào gán nhãn VM-bridged traffic là một lớp hành vi riêng biệt."</em> Thêm "Theo hiểu biết của chúng tôi" để giảm rủi ro. Tránh dùng "đầu tiên" không có điều kiện.</p>
+        </div>
+      </div>
+      <div>
+        <div class="insight insight-yellow">
+          <div class="insight-label">Sửa phạm vi claim về OUI</div>
+          <p>Đổi "không dựa vào OUI" → <strong>"không cần OUI"</strong><br>
+          Đổi "lọc OUI thất bại" → <strong>"đặc trưng hành vi đủ hiệu quả mà không cần OUI"</strong><br>
+          Thêm qualifier một lần trong Introduction: <em>"...được chứng minh trong môi trường cùng hypervisor, trường hợp phổ biến trong môi trường single-datacenter."</em></p>
+        </div>
+        <div class="insight insight-green">
+          <div class="insight-label">Câu cầu nối Related Work</div>
+          <p>"Chưa có nghiên cứu nào huấn luyện detector ML coi VM-bridged traffic là một lớp có nhãn, hay đánh giá tỉ lệ false positive trong điều kiện VM lifecycle — chúng tôi giải quyết khoảng trống này bằng cách xây dựng testbed 3 lớp theo kịch bản và huấn luyện classifier 10 đặc trưng hành vi giảm false positive VM mà không cần cơ sở hạ tầng AP."</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ NEXT STEPS ══ -->
+  <div class="section">
+    <div class="section-title"><span class="icon">🚀</span> Các Bước Tiếp Theo — Trước Khi Viết Bản Thảo</div>
+    <ul class="todo-list">
+      <li>
+        <span class="todo-num">1</span>
+        <span class="todo-text">Thu thập đầy đủ 9 kịch bản (S1–S9) trong testbed VMware. Mỗi phiên: tshark trên VM-Victim, <em>ghi lại phiên bản công cụ + timestamp</em>.</span>
+      </li>
+      <li>
+        <span class="todo-num">2</span>
+        <span class="todo-text">Chạy <em>E1</em>: Train S1+S2+S5+S6+S7 → Test S3+S4+S8+S9. Đo FPR_VM, F1_ATTACK, Macro-F1 cho cả 4 model (Proposed / B1 / B2 / B3).</span>
+      </li>
+      <li>
+        <span class="todo-num">3</span>
+        <span class="todo-text">Chạy <em>E2</em>: Áp dụng model đã train lên <code>data/cic_iot_dataset2023/MITM-ArpSpoofing.pcap</code>. Ghi F1_ATTACK. Frame khoảng cách là domain shift có thể định lượng.</span>
+      </li>
+      <li>
+        <span class="todo-num">4</span>
+        <span class="todo-text">Chạy <em>E3</em>: Leave-one-out ablation cho cả 10 đặc trưng. Kiểm tra dòng F6 (nên cho delta gần 0) và dòng F9 (nhạy cảm burst S8).</span>
+      </li>
+      <li>
+        <span class="todo-num">5</span>
+        <span class="todo-text">Điền tất cả số <em>TBD / "~"</em> trong Introduction, Abstract và Results bằng giá trị đo được từ E1/E2/E3.</span>
+      </li>
+      <li>
+        <span class="todo-num">6</span>
+        <span class="todo-text">✅ Đã sửa OUI framing — "without relying on OUI" → <em>"without requiring OUI"</em>; "lỗi cấu trúc OUI" → <em>"kết quả ablation F6"</em>; C1 → "không cần tín hiệu nhận diện thiết bị".</span>
+      </li>
+      <li>
+        <span class="todo-num">7</span>
+        <span class="todo-text">Chạy <em>/ars-outline</em> để tạo outline chi tiết từng mục + bản đồ bằng chứng.</span>
+      </li>
+      <li>
+        <span class="todo-num">8</span>
+        <span class="todo-text">Chạy <em>/ars-full</em> để viết bản thảo hoàn chỉnh (pipeline: research → write → review → revise → finalize).</span>
+      </li>
+    </ul>
+  </div>
+
+  <div class="footer">
+    Tổng hợp từ notes/session-01-research-direction.md · notes/session-02-paper-plan.md · notes/pilot-study-checklist.md &nbsp;·&nbsp; Cập nhật lần cuối: 26-05-2026
+  </div>
+
+</div>
+</body>
+</html>

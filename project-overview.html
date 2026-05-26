@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Project Overview — VM-aware ARP Spoofing Detection</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #222636;
+      --border: #2e3248;
+      --accent: #5b8def;
+      --accent2: #7c6af7;
+      --green: #3ecf8e;
+      --yellow: #f5c542;
+      --red: #f0636a;
+      --text: #e2e8f0;
+      --muted: #7a86a5;
+      --code-bg: #161927;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      padding: 2rem 1rem;
+    }
+
+    .container { max-width: 1100px; margin: 0 auto; }
+
+    /* ── Header ── */
+    .header {
+      background: linear-gradient(135deg, #1a1d27 0%, #1e2235 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2.5rem 2.5rem 2rem;
+      margin-bottom: 2rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .header::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+    }
+    .header-meta { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.3rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .badge-blue  { background: rgba(91,141,239,.18); color: #7eb3ff; border: 1px solid rgba(91,141,239,.3); }
+    .badge-green { background: rgba(62,207,142,.15); color: #3ecf8e; border: 1px solid rgba(62,207,142,.3); }
+    .badge-purple{ background: rgba(124,106,247,.18); color: #a392ff; border: 1px solid rgba(124,106,247,.3); }
+    .badge-yellow{ background: rgba(245,197,66,.15); color: #f5c542; border: 1px solid rgba(245,197,66,.3); }
+
+    h1 { font-size: 1.65rem; font-weight: 700; color: #fff; margin-bottom: 0.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .rq-box {
+      margin-top: 1.5rem;
+      background: var(--code-bg);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.2rem;
+      font-size: 0.93rem;
+      color: #c8d6f0;
+      font-style: italic;
+    }
+    .rq-label { font-style: normal; font-weight: 700; color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; display: block; margin-bottom: 0.3rem; }
+
+    /* ── Grid layout ── */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+    @media (max-width: 768px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+    .card-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 1rem;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .card-title .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .dot-blue   { background: var(--accent); }
+    .dot-green  { background: var(--green); }
+    .dot-purple { background: var(--accent2); }
+    .dot-yellow { background: var(--yellow); }
+    .dot-red    { background: var(--red); }
+
+    /* ── Metric boxes ── */
+    .metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+    @media (max-width: 600px) { .metric-grid { grid-template-columns: 1fr 1fr; } }
+
+    .metric {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.1rem 1rem;
+      text-align: center;
+    }
+    .metric-val { font-size: 1.9rem; font-weight: 800; line-height: 1.1; }
+    .metric-val.green  { color: var(--green); }
+    .metric-val.blue   { color: var(--accent); }
+    .metric-val.yellow { color: var(--yellow); }
+    .metric-val.purple { color: var(--accent2); }
+    .metric-val.red    { color: var(--red); }
+    .metric-label { font-size: 0.78rem; color: var(--muted); margin-top: 0.3rem; }
+
+    /* ── Tables ── */
+    .section { margin-bottom: 2rem; }
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 1rem;
+      padding-bottom: 0.6rem;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 0.6rem;
+    }
+    .section-title .icon { font-size: 1.1rem; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th {
+      background: var(--surface2);
+      color: var(--muted);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.6rem 0.9rem;
+      text-align: left;
+    }
+    td { padding: 0.6rem 0.9rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,0.025); }
+
+    .tag {
+      display: inline-block;
+      padding: 0.15rem 0.6rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .tag-attack  { background: rgba(240,99,106,.2); color: #ff8085; }
+    .tag-normal  { background: rgba(62,207,142,.15); color: #3ecf8e; }
+    .tag-vm      { background: rgba(124,106,247,.2); color: #b0a0ff; }
+    .tag-train   { background: rgba(91,141,239,.15); color: #7eb3ff; }
+    .tag-test    { background: rgba(245,197,66,.15); color: #f5d470; }
+    .tag-ratio   { background: rgba(91,141,239,.12); color: #7eb3ff; }
+    .tag-binary  { background: rgba(62,207,142,.12); color: #3ecf8e; }
+    .tag-count   { background: rgba(245,197,66,.12); color: #f5c542; }
+
+    /* ── Progress tracker ── */
+    .chapter-list { display: flex; flex-direction: column; gap: 0.5rem; }
+    .chapter-item {
+      display: flex; align-items: center; gap: 0.85rem;
+      padding: 0.7rem 1rem;
+      background: var(--surface2);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+    .ch-status { font-size: 1rem; flex-shrink: 0; }
+    .ch-name { font-weight: 600; color: #c8d6f0; }
+    .ch-words { margin-left: auto; font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
+    .ch-done  .ch-name { color: var(--green); }
+    .ch-prog  .ch-name { color: var(--yellow); }
+    .ch-todo  .ch-name { color: var(--muted); }
+
+    /* ── Eval cards ── */
+    .eval-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 1rem; }
+    @media (max-width: 700px) { .eval-grid { grid-template-columns: 1fr; } }
+    .eval-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.2rem;
+    }
+    .eval-id {
+      font-size: 1.5rem; font-weight: 800; margin-bottom: 0.3rem;
+    }
+    .eval-name { font-size: 0.8rem; color: var(--muted); margin-bottom: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+    .eval-body { font-size: 0.85rem; color: #b0bcd4; line-height: 1.65; }
+    .eval-metric {
+      margin-top: 0.7rem;
+      background: var(--code-bg);
+      border-radius: 6px;
+      padding: 0.5rem 0.7rem;
+      font-size: 0.8rem;
+      font-family: 'Cascadia Code', 'Consolas', monospace;
+      color: var(--accent);
+    }
+    .e1 .eval-id { color: var(--accent); }
+    .e2 .eval-id { color: var(--green); }
+    .e3 .eval-id { color: var(--accent2); }
+
+    /* ── Insight boxes ── */
+    .insight {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.1rem 1.3rem;
+      margin-bottom: 0.9rem;
+      font-size: 0.87rem;
+    }
+    .insight-label {
+      font-size: 0.72rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      margin-bottom: 0.5rem;
+    }
+    .insight p { color: #b8c6e0; line-height: 1.65; }
+    .insight-blue  .insight-label { color: var(--accent); }
+    .insight-green .insight-label { color: var(--green); }
+    .insight-purple .insight-label { color: var(--accent2); }
+    .insight-yellow .insight-label { color: var(--yellow); }
+
+    /* ── Next steps ── */
+    .todo-list { list-style: none; }
+    .todo-list li {
+      display: flex; align-items: flex-start; gap: 0.8rem;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    .todo-list li:last-child { border-bottom: none; }
+    .todo-num {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      width: 1.6rem; height: 1.6rem;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.72rem; font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 0.1rem;
+    }
+    .todo-text { color: #c8d6f0; }
+    .todo-text em { color: var(--accent); font-style: normal; font-weight: 600; }
+
+    code {
+      font-family: 'Cascadia Code', 'Consolas', monospace;
+      background: var(--code-bg);
+      padding: 0.1em 0.4em;
+      border-radius: 4px;
+      font-size: 0.85em;
+      color: #a8c8ff;
+    }
+
+    .warn-box {
+      background: rgba(245,197,66,.07);
+      border: 1px solid rgba(245,197,66,.3);
+      border-radius: 8px;
+      padding: 0.9rem 1.1rem;
+      font-size: 0.85rem;
+      color: #f5d470;
+      margin-top: 0.5rem;
+    }
+    .warn-box strong { color: var(--yellow); }
+
+    /* ── Lang switcher ── */
+    .lang-bar {
+      display: flex; justify-content: flex-end; margin-bottom: 1rem;
+    }
+    .lang-bar a {
+      display: inline-block;
+      padding: 0.3rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      transition: color .15s, border-color .15s;
+    }
+    .lang-bar a:hover { color: var(--text); border-color: var(--accent); }
+    .lang-bar a.active { background: rgba(91,141,239,.18); color: #7eb3ff; border-color: rgba(91,141,239,.4); }
+    .lang-bar .sep { color: var(--border); padding: 0 0.3rem; line-height: 2; }
+
+    /* ── Footer ── */
+    .footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.78rem;
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ── Lang switcher ── -->
+  <div class="lang-bar">
+    <a href="project-overview.html" class="active">🇬🇧 English</a>
+    <span class="sep">|</span>
+    <a href="project-overview-vi.html">🇻🇳 Tiếng Việt</a>
+  </div>
+
+  <!-- ══ HEADER ══ -->
+  <div class="header">
+    <div class="header-meta">
+      <span class="badge badge-blue">IEEE Conference Paper</span>
+      <span class="badge badge-purple">~4,000 words · 6 pages</span>
+      <span class="badge badge-green">All 3 Gates: GO ✓</span>
+      <span class="badge badge-yellow">Full Study: Pending</span>
+    </div>
+    <h1>VM-aware ARP Spoofing Detection Using ML in LAN Environments</h1>
+    <div class="subtitle">Computer Science — Network Security / ML for Security &nbsp;·&nbsp; Target: IEEE TBD &nbsp;·&nbsp; Author: Thanh Nguyen et al., 2026</div>
+    <div class="rq-box">
+      <span class="rq-label">Research Question</span>
+      Does a 10-feature ARP behavioral feature set reduce FPR on legitimate VM traffic (VMware Host-Only, VMnet1) while maintaining F1 &gt; 0.93 on attack detection?
+    </div>
+  </div>
+
+  <!-- ══ KEY METRICS ══ -->
+  <div class="metric-grid">
+    <div class="metric">
+      <div class="metric-val green">0.944</div>
+      <div class="metric-label">F1 macro (pilot, 5-fold CV)</div>
+    </div>
+    <div class="metric">
+      <div class="metric-val red">0.148</div>
+      <div class="metric-label">F1 — OUI-only (F6 alone)</div>
+    </div>
+    <div class="metric">
+      <div class="metric-val green">+0.852</div>
+      <div class="metric-label">Delta: Full vs OUI-only</div>
+    </div>
+    <div class="metric">
+      <div class="metric-val blue">34</div>
+      <div class="metric-label">Windows (pilot, 3 classes)</div>
+    </div>
+    <div class="metric">
+      <div class="metric-val yellow">48,946</div>
+      <div class="metric-label">ARP packets (CICIoT2023)</div>
+    </div>
+    <div class="metric">
+      <div class="metric-val purple">10</div>
+      <div class="metric-label">Behavioral features (F1–F10)</div>
+    </div>
+  </div>
+
+  <!-- ══ CORE NOVELTY + GAP ══ -->
+  <div class="grid-2">
+    <div>
+      <div class="insight insight-blue">
+        <div class="insight-label">🎯 Core Novelty</div>
+        <p>Three-class reframing: <strong>NORMAL / NORMAL_VM / ATTACK</strong>. Prior work treats all benign ARP as one class. 10-feature behavioral set distinguishes VM-bridged traffic from spoofing <em>without requiring vendor OUI</em>.</p>
+      </div>
+      <div class="insight insight-green">
+        <div class="insight-label">🔍 Gap Statement</div>
+        <p>Existing ML-based ARP detectors achieve high accuracy in controlled testbeds but generate elevated false positives in VM environments — trained on datasets with no VM-bridged traffic. No prior work has directly addressed this. VM startup (gratuitous ARP bursts) is behaviorally indistinguishable from spoofing using feature sets prior work employs.</p>
+      </div>
+    </div>
+    <div>
+      <div class="insight insight-yellow">
+        <div class="insight-label">💡 F6 Ablation Result</div>
+        <p>All VMs on the same hypervisor share OUI <code>00:0C:29</code> (VMware) → F6=1 for all windows across all classes. F6-only F1 = <strong>0.148</strong> (near random). E3 expected: ΔFPR_VM≈0, ΔMacro-F1≈0 when F6 removed. Behavioral features F1–F5, F7–F10 are sufficient without device identity signals.</p>
+      </div>
+      <div class="insight insight-purple">
+        <div class="insight-label">🏗️ Architecture Advantage</div>
+        <p>Passive capture only via <code>tshark</code> on any network participant. No AP-level infrastructure required. Contrast with Jeong et al. (Hindawi 2022) which requires OpenWrt AP access + DHCP table + AssocList.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ CONTRIBUTIONS ══ -->
+  <div class="section">
+    <div class="section-title"><span class="icon">🏆</span> Three Contributions</div>
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-title"><span class="dot dot-blue"></span>C1 — Feature Engineering</div>
+        10-feature ARP behavioral set distinguishing VM-bridged traffic from spoofing <strong>without device identity signals</strong>. Ratio/binary features only — no absolute counts, for cross-environment stability.
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="dot dot-green"></span>C2 — Empirical Result</div>
+        FPR_VM reduction <strong>&gt;80%</strong>; F1 &gt; 0.93 on attack detection. Pilot: F1 macro = 0.944 (34 windows, 5-fold CV). Full results pending E1/E2/E3 experiments.
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="dot dot-purple"></span>C3 — Evaluation Protocol</div>
+        First <strong>3-class scenario-based testbed</strong> (NORMAL / NORMAL_VM / ATTACK) with split-by-scenario validation. Eliminates tool-based pattern leakage present in random-split evaluations.
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ FEATURES ══ -->
+  <div class="section">
+    <div class="section-title"><span class="icon">📐</span> Feature Set — F1–F10 (T = 30s sliding window, per-MAC aggregation)</div>
+    <div class="card" style="padding:0; overflow:hidden;">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Feature</th>
+            <th>Formula / Description</th>
+            <th>Type</th>
+            <th>Behavioral Rationale</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>F1</strong></td>
+            <td>Reply/Request ratio</td>
+            <td><code>n_reply / (n_request + 1)</code></td>
+            <td><span class="tag tag-ratio">Ratio</span></td>
+            <td>VM ≈ low (issues requests); Attacker &gt;&gt; high (replies only)</td>
+          </tr>
+          <tr>
+            <td><strong>F2</strong></td>
+            <td>Unsolicited reply rate</td>
+            <td><code>n_unsolicited / n_reply</code></td>
+            <td><span class="tag tag-ratio">Ratio</span></td>
+            <td>Spoofing replies have no matching request</td>
+          </tr>
+          <tr>
+            <td><strong>F3</strong></td>
+            <td>Gratuitous ARP rate</td>
+            <td><code>n_gratuitous / window_size</code> (normalized)</td>
+            <td><span class="tag tag-ratio">Ratio</span></td>
+            <td>High GARP = attack signature; VM GARP = transient burst</td>
+          </tr>
+          <tr>
+            <td><strong>F4</strong></td>
+            <td>MAC-IP binding changes</td>
+            <td>Count of IP changes per MAC in window</td>
+            <td><span class="tag tag-count">Count</span></td>
+            <td>Poisoning actively changes MAC→IP mapping</td>
+          </tr>
+          <tr>
+            <td><strong>F5</strong></td>
+            <td>Target IP diversity</td>
+            <td><code>n_unique_dst_ip / n_reply</code></td>
+            <td><span class="tag tag-ratio">Ratio</span></td>
+            <td>Multi-target attacker claims 2+ IPs; normal host = 1</td>
+          </tr>
+          <tr style="background: rgba(240,99,106,.04)">
+            <td><strong>F6</strong></td>
+            <td>OUI vendor flag</td>
+            <td>VMware/VBox/QEMU OUI prefix</td>
+            <td><span class="tag tag-binary">Binary</span></td>
+            <td><strong>⚠ Negative evidence:</strong> F6=1 for ALL windows (Victim, Guest, Attacker all share 00:0C:29). Constant — not a discriminator. F6-only F1=0.148.</td>
+          </tr>
+          <tr>
+            <td><strong>F7</strong></td>
+            <td>Sender IP stability</td>
+            <td>IP unchanged during window</td>
+            <td><span class="tag tag-binary">Binary</span></td>
+            <td>MAC-rotating attackers still show ATTACK pattern per identity</td>
+          </tr>
+          <tr>
+            <td><strong>F8</strong></td>
+            <td>Reply-to-Request pairing</td>
+            <td><code>n_paired / n_reply</code></td>
+            <td><span class="tag tag-ratio">Ratio</span></td>
+            <td>Legitimate replies follow a request; spoofing replies are unpaired</td>
+          </tr>
+          <tr>
+            <td><strong>F9</strong></td>
+            <td>ARP burst at window start</td>
+            <td><code>n_arp_first_5s / n_arp_total</code></td>
+            <td><span class="tag tag-ratio">Ratio</span></td>
+            <td>VM burst fills ≤⅓ of 30s window; sustained = attack</td>
+          </tr>
+          <tr>
+            <td><strong>F10</strong></td>
+            <td>One MAC per IP</td>
+            <td>No MAC conflict for any IP in window</td>
+            <td><span class="tag tag-binary">Binary</span></td>
+            <td>ARP cache poisoning creates MAC conflicts</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="warn-box" style="margin-top:0.8rem">
+      <strong>Design rule:</strong> Ratio/binary features ONLY — no absolute packet rate, no byte count, no flow duration. Ensures cross-environment stability (lab ↔ IoT testbed).
+    </div>
+  </div>
+
+  <!-- ══ TESTBED + SCENARIOS ══ -->
+  <div class="grid-2">
+    <div class="section">
+      <div class="section-title"><span class="icon">🖥️</span> Testbed Topology</div>
+      <div class="card" style="padding:0; overflow:hidden;">
+        <table>
+          <thead><tr><th>Component</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr><td>Hypervisor</td><td>VMware Workstation Pro 17.0.0</td></tr>
+            <tr><td>Network</td><td>Host-Only (VMnet1) — isolated from physical LAN</td></tr>
+            <tr><td>Subnet</td><td><code>192.168.3.0/24</code></td></tr>
+            <tr><td>Gateway</td><td><code>192.168.3.1</code> — Windows host VMnet1 (<code>00:50:56:C0:00:01</code>)</td></tr>
+            <tr><td>VM-Attacker</td><td>Kali Linux · <code>192.168.3.102</code> · <code>00:0C:29:A6:71:5E</code></td></tr>
+            <tr><td>VM-Victim</td><td>Ubuntu 22.04 · <code>192.168.3.100</code> · <code>00:0C:29:21:AF:07</code></td></tr>
+            <tr><td>VM-Guest</td><td>Ubuntu 22.04 · <code>192.168.3.101</code> · <code>00:0C:29:90:95:30</code></td></tr>
+            <tr><td>Capture</td><td>tshark on VM-Victim (promiscuous mode)</td></tr>
+            <tr><td>All OUI</td><td><code>00:0C:29</code> (VMware) — F6 = constant across all classes</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title"><span class="icon">🧪</span> 9 Scenarios — Train/Test Split</div>
+      <div class="card" style="padding:0; overflow:hidden;">
+        <table>
+          <thead><tr><th>ID</th><th>Type</th><th>Tool</th><th>Label</th><th>Split</th></tr></thead>
+          <tbody>
+            <tr><td><strong>S1</strong></td><td>Attack</td><td>arpspoof</td><td><span class="tag tag-attack">ATTACK</span></td><td><span class="tag tag-train">Train</span></td></tr>
+            <tr><td><strong>S2</strong></td><td>Attack</td><td>ettercap</td><td><span class="tag tag-attack">ATTACK</span></td><td><span class="tag tag-train">Train</span></td></tr>
+            <tr><td><strong>S3</strong></td><td>Attack</td><td>bettercap</td><td><span class="tag tag-attack">ATTACK</span></td><td><span class="tag tag-test">Test only</span></td></tr>
+            <tr><td><strong>S4</strong></td><td>Attack</td><td>Scapy custom</td><td><span class="tag tag-attack">ATTACK</span></td><td><span class="tag tag-test">Test only</span></td></tr>
+            <tr><td><strong>S5</strong></td><td>Normal</td><td>Browse, ping</td><td><span class="tag tag-normal">NORMAL</span></td><td><span class="tag tag-train">Train</span></td></tr>
+            <tr><td><strong>S6</strong></td><td>Normal</td><td>Multi-host, DHCP</td><td><span class="tag tag-normal">NORMAL</span></td><td><span class="tag tag-train">Train</span></td></tr>
+            <tr><td><strong>S7</strong></td><td>VM Guest</td><td>VM idle</td><td><span class="tag tag-vm">NORMAL_VM</span></td><td><span class="tag tag-train">Train</span></td></tr>
+            <tr><td><strong>S8</strong></td><td>VM Guest</td><td>VM restart ×N</td><td><span class="tag tag-vm">NORMAL_VM</span></td><td><span class="tag tag-test">Test only</span></td></tr>
+            <tr><td><strong>S9</strong></td><td>Mixed</td><td>S6 + S7</td><td>Mixed</td><td><span class="tag tag-test">Test only</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ EVALUATION PROTOCOL ══ -->
+  <div class="section">
+    <div class="section-title"><span class="icon">📊</span> Evaluation Protocol</div>
+    <div class="eval-grid">
+      <div class="eval-card e1">
+        <div class="eval-id">E1</div>
+        <div class="eval-name">Main Evaluation</div>
+        <div class="eval-body">
+          <strong>Train:</strong> S1+S2+S5+S6+S7<br>
+          <strong>Test:</strong> S3+S4+S8+S9<br><br>
+          S3/S4 are unseen tools (bettercap, Scapy) → tests behavioral generalization, not tool memorization. S8 = VM restart stress, S9 = mixed scenario.
+        </div>
+        <div class="eval-metric">Metric: FPR_VM↓ · F1_ATTACK · Macro-F1</div>
+      </div>
+      <div class="eval-card e2">
+        <div class="eval-id">E2</div>
+        <div class="eval-name">Cross-Environment</div>
+        <div class="eval-body">
+          <strong>Train:</strong> Testbed (all scenarios)<br>
+          <strong>Test:</strong> CICIoT2023 MITM-ArpSpoofing.pcap<br><br>
+          No VM class in CICIoT2023 → attack detection only. E1→E2 gap = quantifiable domain shift (IoT ↔ LAN). Framed as lower bound on cross-domain portability.
+        </div>
+        <div class="eval-metric">Metric: F1_ATTACK only</div>
+      </div>
+      <div class="eval-card e3">
+        <div class="eval-id">E3</div>
+        <div class="eval-name">Ablation Study</div>
+        <div class="eval-body">
+          <strong>Leave-one-out</strong> across all 10 features.<br><br>
+          Key rows: F6 removal → negligible ΔF1 (confirms behavioral features drive decision boundary, not OUI). F9 row → check S8 impact (restart burst).
+        </div>
+        <div class="eval-metric">Metric: ΔFPR_VM · ΔMacro-F1 per feature removed</div>
+      </div>
+    </div>
+    <div class="warn-box" style="margin-top:1rem">
+      <strong>⚠ Non-negotiable:</strong> B1/B2/B3 baselines must be MEASURED on the same E1 test split (S3+S4+S8+S9) — not estimated from literature. Remove all "~0.4 → ~0.07" placeholder numbers until full experiments complete.
+    </div>
+  </div>
+
+  <!-- ══ DATASETS ══ -->
+  <div class="section">
+    <div class="section-title"><span class="icon">🗄️</span> Datasets Used</div>
+    <div class="card" style="padding:0; overflow:hidden;">
+      <table>
+        <thead><tr><th>Dataset</th><th>Role</th><th>Used In</th><th>Key Stats</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>Testbed (pilot/)</strong><br><code>pilot_normal.pcap</code><br><code>pilot_attack.pcap</code><br><code>pilot_vm.pcap</code></td>
+            <td>Primary training + test dataset</td>
+            <td>E1 (train+test) · E3 (ablation)</td>
+            <td>34 windows · NORMAL=13 · VM=11 · ATTACK=10 · VMware Host-Only VMnet1</td>
+          </tr>
+          <tr>
+            <td><strong>CICIoT2023</strong><br><code>MITM-ArpSpoofing.pcap</code></td>
+            <td>Cross-environment validation only</td>
+            <td>E2 only</td>
+            <td>48,946 ARP packets · 76 unique MACs · 13,436 GARP · 553 binding changes</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ══ CHAPTER PROGRESS ══ -->
+  <div class="section">
+    <div class="section-title"><span class="icon">📝</span> Paper Progress — Chapter Plan</div>
+    <div class="chapter-list">
+      <div class="chapter-item ch-done">
+        <span class="ch-status">✅</span>
+        <span class="ch-name">§I — Introduction</span>
+        <span class="ch-words">500–600 words · ~0.75 pages</span>
+      </div>
+      <div class="chapter-item ch-done">
+        <span class="ch-status">✅</span>
+        <span class="ch-name">§II — Related Work</span>
+        <span class="ch-words">~350 words · ~0.5 pages</span>
+      </div>
+      <div class="chapter-item ch-done">
+        <span class="ch-status">✅</span>
+        <span class="ch-name">§III — Feature Design (Proposed Method)</span>
+        <span class="ch-words">900–1,000 words · ~1.5 pages</span>
+      </div>
+      <div class="chapter-item ch-done">
+        <span class="ch-status">✅</span>
+        <span class="ch-name">§IV — Experimental Setup</span>
+        <span class="ch-words">~500 words · ~0.75 pages</span>
+      </div>
+      <div class="chapter-item ch-todo">
+        <span class="ch-status">⏳</span>
+        <span class="ch-name">§V — Results &nbsp;<small style="color:var(--muted)">(plan complete — awaiting E1/E2/E3 data)</small></span>
+        <span class="ch-words">900–1,000 words · ~1.5 pages</span>
+      </div>
+      <div class="chapter-item ch-done">
+        <span class="ch-status">✅</span>
+        <span class="ch-name">§VI — Discussion</span>
+        <span class="ch-words">360–400 words · ~0.5 pages</span>
+      </div>
+      <div class="chapter-item ch-done">
+        <span class="ch-status">✅</span>
+        <span class="ch-name">§VII — Conclusion</span>
+        <span class="ch-words">~175 words · ~0.25 pages</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ REVIEWER DEFENSE ══ -->
+  <div class="section">
+    <div class="section-title"><span class="icon">🛡️</span> Reviewer Defense — Key Arguments</div>
+    <div class="grid-2">
+      <div>
+        <div class="insight insight-purple">
+          <div class="insight-label">Counter: "You just trained on VM data"</div>
+          <p><strong>L1:</strong> OUI alone fails — F6-only F1=0.148. All VMs (including attacker) share <code>00:0C:29</code>.<br>
+          <strong>L2:</strong> Test set has unseen tools (bettercap S3, Scapy S4) and unseen VM scenario (restart S8).<br>
+          <strong>L3:</strong> E2 on CICIoT2023 (no VM class) validates attack detection in a completely different environment.</p>
+        </div>
+        <div class="insight insight-blue">
+          <div class="insight-label">Counter: "First to label VM traffic" claim — scope</div>
+          <p>Use domain-scoped phrasing: <em>"No prior ARP spoofing detection work has explicitly labeled VM-bridged traffic as a distinct behavioral class."</em> Add "To our knowledge" as hedge. Avoid unqualified "first ever."</p>
+        </div>
+      </div>
+      <div>
+        <div class="insight insight-yellow">
+          <div class="insight-label">OUI Claim Scope Fix</div>
+          <p>Change "without relying on OUI" → <strong>"without requiring OUI"</strong><br>
+          Change "OUI-based whitelisting fails" → <strong>"behavioral features are sufficient without OUI input"</strong><br>
+          Add scope qualifier once in Introduction: <em>"...demonstrated in same-hypervisor deployments, the operationally common case in single-datacenter environments."</em></p>
+        </div>
+        <div class="insight insight-green">
+          <div class="insight-label">Related Work Bridge Sentence</div>
+          <p>"No existing work has trained a machine learning detector that treats VM-bridged traffic as a labeled traffic class or evaluated false positive rates under VM lifecycle conditions — we address this gap by constructing a three-class scenario-based testbed and training a 10-feature behavioral classifier that reduces VM false positives without requiring access-point-level infrastructure."</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ NEXT STEPS ══ -->
+  <div class="section">
+    <div class="section-title"><span class="icon">🚀</span> Next Steps — Before Drafting</div>
+    <ul class="todo-list">
+      <li>
+        <span class="todo-num">1</span>
+        <span class="todo-text">Capture full 9 scenarios (S1–S9) in VMware testbed. Each session: tshark on VM-Victim, <em>document tool version + timestamps</em>.</span>
+      </li>
+      <li>
+        <span class="todo-num">2</span>
+        <span class="todo-text">Run <em>E1</em>: Train on S1+S2+S5+S6+S7 → Test on S3+S4+S8+S9. Measure FPR_VM, F1_ATTACK, Macro-F1 for all 4 models (Proposed / B1 / B2 / B3).</span>
+      </li>
+      <li>
+        <span class="todo-num">3</span>
+        <span class="todo-text">Run <em>E2</em>: Apply trained model to <code>data/cic_iot_dataset2023/MITM-ArpSpoofing.pcap</code>. Record F1_ATTACK. Frame gap as quantified domain shift.</span>
+      </li>
+      <li>
+        <span class="todo-num">4</span>
+        <span class="todo-text">Run <em>E3</em>: Leave-one-out ablation for all 10 features. Check F6 row (should show negligible delta) and F9 row (S8 burst sensitivity).</span>
+      </li>
+      <li>
+        <span class="todo-num">5</span>
+        <span class="todo-text">Fill in all <em>TBD / "~"</em> numbers in Introduction, Abstract, and Results with measured values from E1/E2/E3.</span>
+      </li>
+      <li>
+        <span class="todo-num">6</span>
+        <span class="todo-text">✅ OUI framing fix applied — "without relying on OUI" → <em>"without requiring OUI"</em>; "OUI failure" → <em>"F6 ablation result"</em>; C1 → "without device identity signals".</span>
+      </li>
+      <li>
+        <span class="todo-num">7</span>
+        <span class="todo-text">Run <em>/ars-outline</em> to generate detailed section outline + evidence map.</span>
+      </li>
+      <li>
+        <span class="todo-num">8</span>
+        <span class="todo-text">Run <em>/ars-full</em> to draft the complete paper (pipeline: research → write → review → revise → finalize).</span>
+      </li>
+    </ul>
+  </div>
+
+  <div class="footer">
+    Generated from notes/session-01-research-direction.md · notes/session-02-paper-plan.md · notes/pilot-study-checklist.md &nbsp;·&nbsp; Last updated: 2026-05-26
+  </div>
+
+</div>
+</body>
+</html>

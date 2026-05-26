@@ -11,7 +11,7 @@
 | Parameter | Value |
 |-----------|-------|
 | **Topic** | VM-aware ARP Spoofing Detection using ML in LAN |
-| **Research Question** | Does a 10-feature ARP behavioral feature set reduce FPR on legitimate VM bridged-mode traffic while maintaining F1 > 0.93 on attack detection? |
+| **Research Question** | Does a 10-feature ARP behavioral feature set reduce FPR on legitimate VM traffic (VMware Host-Only, VMnet1) while maintaining F1 > 0.93 on attack detection? |
 | **Paper Type** | IMRaD (conference paper) |
 | **Discipline** | Computer Science — Network Security / ML for Security |
 | **Target Venue** | IEEE conference (TBD — decide after full study) |
@@ -29,15 +29,15 @@
 
 ### [INSIGHT: thesis_statement]
 ARP-level behavioral features can reliably distinguish legitimate VM-bridged traffic
-from spoofing attacks without relying on vendor OUI — proving that VM-awareness in
+from spoofing attacks without requiring vendor OUI — proving that VM-awareness in
 ARP detection is a solvable feature-engineering problem, not a fundamental limitation.
 FPR_VM: ~0.4 → ~0.07. F1 attack: > 0.93.
 
 ### [INSIGHT: core_novelty]
 The contribution is a behavioral feature set (F1–F5, F7–F10) that identifies VM
 traffic patterns WITHOUT device identity (OUI). F6-only achieves F1=0.148 (near
-random); full feature set achieves F1=1.000 on pilot. Delta = +0.852 — empirical
-proof that OUI-based whitelisting fails in real environments.
+random); full feature set achieves F1=1.000 on pilot. Delta = +0.852 — behavioral
+features are sufficient without device identity signals.
 
 ### [INSIGHT: reviewer_defense_structure]
 Three-layer defense against "you just trained on VM data":
@@ -53,7 +53,8 @@ Three-layer defense against "you just trained on VM data":
 ### [INSIGHT: practitioner_takeaway]
 Four concrete recommendations for network engineers:
   (1) Replace CICFlowMeter generic features with ARP behavioral windows.
-  (2) Do not use OUI filtering to whitelist VM traffic — unreliable in practice.
+  (2) In same-hypervisor deployments, OUI filtering cannot distinguish attacker
+      VMs from legitimate VMs — behavioral features (F1–F5, F7–F10) are sufficient.
   (3) Expect FPR_VM ≈ 0.4 with existing detectors in mixed VM environments.
   (4) Apply SMOTE on VM class when VM traffic volume is small.
 
@@ -75,16 +76,16 @@ feature sets prior work employs. No prior work has directly addressed this.
 Three-class reframing: NORMAL / NORMAL_VM / ATTACK.
 This is the conceptual novelty — prior work implicitly treats all benign ARP as one
 class. The 10-feature behavioral set is the implementation of this reframing without
-relying on vendor OUI.
+requiring vendor OUI.
 Citation peg: "The VM false positive problem in ARP detection was addressed by
 Thanh Nguyen et al. 2026, who reframed ARP spoofing detection as a three-class
 problem — NORMAL, NORMAL_VM, and ATTACK — and proposed a 10-feature behavioral
-set that distinguishes VM-bridged traffic from spoofing without relying on vendor
+set that distinguishes VM-bridged traffic from spoofing without requiring vendor
 OUI, reducing FPR_VM by over 80% in controlled cross-scenario evaluation."
 
 ### [INSIGHT: contribution_bullets_ordered]
 C1 (feature):   10-feature ARP behavioral set distinguishing VM-bridged traffic
-                from spoofing without vendor OUI.
+                from spoofing without device identity signals.
 C2 (result):    FPR_VM reduction >80%; F1 > 0.93 on attack detection.
 C3 (protocol):  Scenario-based evaluation protocol — first 3-class testbed
                 (NORMAL / NORMAL_VM / ATTACK) with split-by-scenario validation.
@@ -118,7 +119,8 @@ MAC-spoofing handled by:
   MAC rotation degrades stealth, not detection.
 
 ### [INSIGHT: feature_justification_non_obvious]
-Three non-obvious features for the paper's feature design argument:
+Three non-obvious features for the paper's feature design argument
+(F6 removed from leads — demoted to neutral ablation datapoint):
 
 F1 (Reply/Request ratio):
   Standard dashboards alert on absolute GARP count.
@@ -127,33 +129,38 @@ F1 (Reply/Request ratio):
   Attacker drives ratio high (replies only, near-zero requests).
   This ratio does not appear on any standard ARP monitoring tool.
 
-F6 (OUI flag — negative evidence, UPDATED):
-  Industry standard: whitelist VMware/VBox/Hyper-V OUI prefixes.
-  Insight: in any single-hypervisor environment, ALL VMs share OUI.
-  Test environment: Victim=00:0C:29:21:AF:07, Guest=00:0C:29:90:95:30,
-  Attacker=00:0C:29:A6:71:5E — all OUI 00:0C:29 (VMware).
-  F6=1 for ALL windows across all classes → F6 is a constant, not a
-  discriminator. F6-only F1=0.148 (near random).
-  Finding: OUI filtering is STRUCTURALLY useless in single-hypervisor
-  environments — not an edge case, a fundamental architectural failure.
-  Committed to Frame B: F6 is empirical disproof. E3 must test F6 removal.
+F8 (Reply-to-Request pairing rate):
+  Standard tools track ARP reply volume, not request-reply protocol integrity.
+  Insight: legitimate hosts reply only to specific requests they received —
+  pairing rate (n_paired / n_reply) stays near 1.0 for normal and VM traffic.
+  Attackers broadcast unsolicited replies with no paired request →
+  pairing rate drops toward 0.
+  This protocol-integrity signal requires per-MAC session tracking over a
+  time window — no standard ARP monitor computes it.
 
-F4/F5 (Target IP diversity per MAC — time-window claim count):
+F5 (Target IP diversity per MAC — time-window claim count):
   Standard tools track current IP-MAC binding.
   Insight: count distinct IPs claimed by one MAC within 30s window.
   Normal hosts = 1 IP. VM = 1 IP. Multi-target attacker = 2+ IPs.
   Diversity-over-time is not tracked by any standard ARP table manager.
 
+F6 (OUI vendor flag — neutral ablation entry, NOT a lead feature):
+  Included for completeness. In single-hypervisor testbed, all VMs share
+  OUI 00:0C:29 → F6=1 for all windows → no discriminative power.
+  E3 ablation expected: ΔFPR_VM≈0, ΔMacro-F1≈0 when F6 removed.
+  Paper description: "included for completeness; E3 ablation confirms
+  negligible discriminative contribution in same-hypervisor environments."
+  Do NOT present F6 as a finding or a non-obvious insight in §III-B.
+
 ### [INSIGHT: f6_framing_commitment]
-Frame B confirmed (UPDATED REASONING):
-  F6 is included as empirical disproof of OUI-based VM identification.
-  Failure mechanism: all VMs on the same hypervisor share OUI (00:0C:29).
-  Attacker VM is OUI-indistinguishable from legitimate VM-Guest.
-  F6-only F1=0.148 is a result to report, not hide.
-  Paper claim: "OUI filtering whitelists attacker VMs alongside legitimate
-  VMs when both run on the same hypervisor — a structural failure, not
-  an edge case."
-  Ablation E3 must include F6 removal as a tested condition.
+F6 ablation result (UPDATED FRAMING — Option C+B):
+  F6 has no discriminative power in single-hypervisor testbed:
+  all VMs including the attacker share OUI 00:0C:29 → F6=1 for all windows.
+  F6-only F1=0.148 (near random) — report as ablation result, not structural claim.
+  Do NOT frame as "OUI filtering is a structural failure."
+  Frame as: "Behavioral features F1–F5, F7–F10 are sufficient for
+  VM-vs-attack discrimination without device identity signals."
+  E3 must include F6 removal — expected: ΔFPR_VM≈0, ΔMacro-F1≈0.
 
 ### [INSIGHT: related_work_bridge_sentence]
 "No existing work has trained a machine learning detector that treats
@@ -173,6 +180,9 @@ any network participant). No AP access required.
 Note: "without requiring access-point-level infrastructure" should appear
 in C1 or the bridge sentence — fourth differentiator alongside the
 3-class reframing, behavioral features, and OUI-free design.
+CONFIRMED (paper read): ASD does NOT use OUI filtering. Their VM detection
+uses AssocList vs. DHCP table discrepancy — guest MAC absent from AssocList.
+Option A (anchor OUI attack to Hindawi 2022) is NOT available. Use Option C+B.
 
 ### [INSIGHT: related_work_structure]
 Three threads, woven into 4 paragraphs (~350 words):
@@ -199,7 +209,7 @@ Narrative arc:
   Gap      → Closed-world assumption (no VM traffic in training data);
              existing feature sets cannot express VM behavioral semantics.
   Move     → Reframe as 3-class problem; engineer ARP-specific features.
-  C1       → 10-feature behavioral set (no OUI reliance).
+  C1       → 10-feature behavioral set (no device identity required).
   C2       → FPR_VM: ~0.4 → ~0.07; F1 > 0.93.
   C3       → First scenario-based 3-class evaluation protocol.
   Roadmap  → §II Related Work → §III Feature Design →
@@ -281,10 +291,13 @@ CHAPTER 3: Feature Design (~950 words, ~1.5 IEEE pages)
 
   Lead with 3 non-obvious features:
   F1  Reply/Request ratio     → Ratio   VM≈low, Attacker>>high
-  F6  OUI vendor flag         → Binary  NEGATIVE EVIDENCE:
-                                         all hypervisor VMs share OUI
-                                         → F6 is constant, not discriminator
+  F8  Reply-to-Request pair   → Ratio   protocol integrity: attacker sends
+                                         unpaired replies, legitimate hosts do not
   F5  Target IP diversity     → Ratio   multi-target attack pattern
+
+  F6  OUI vendor flag         → Binary  NEUTRAL — included for completeness;
+                                         E3 ablation confirms ΔFPR_VM≈0.
+                                         Not presented as a finding in §III-B.
 
   Supporting:
   F2  Unsolicited reply rate  → Ratio
@@ -395,8 +408,8 @@ CHAPTER 6: Discussion (~380 words, ~0.5 IEEE pages)
 
 ¶1  Practitioner implications (opens section, ~100 words):
   (1) Replace CICFlowMeter generic features with ARP behavioral windows.
-  (2) Do not use OUI filtering to whitelist VM traffic — structurally
-      useless in same-hypervisor environments.
+  (2) In same-hypervisor deployments, OUI filtering cannot distinguish
+      attacker VMs from legitimate VMs — use behavioral features instead.
   (3) Expect FPR_VM ≈ 0.4 with existing detectors in mixed VM deployments.
   (4) Apply SMOTE on NORMAL_VM class when VM traffic volume is small.
 
@@ -501,6 +514,6 @@ Pre-submission consistency checklist:
 3. Run E3 (leave-one-out ablation, all 10 features)
 4. Fill in measured numbers everywhere "TBD" or "~" appears
 5. ✅ Read IEEE 2025 (doc: 11030930) — differentiation sentence complete (see Ch.2 above)
-6. Apply OUI sufficiency framing fix (see INSIGHT: oui_claim_scope_fix)
+6. ✅ Apply OUI sufficiency framing fix (see INSIGHT: oui_claim_scope_fix) — DONE
 7. Run `/ars-outline` to generate the detailed section outline
 8. Run `/ars-full` to draft the complete paper

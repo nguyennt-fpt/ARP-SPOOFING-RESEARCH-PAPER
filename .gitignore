@@ -1,0 +1,22 @@
+# ── Dataset / pcap files ──────────────────────────────────────────
+# Large binary captures — do not commit, share via external storage
+data/
+
+# ── Extracted text from PDFs (generated, not source) ─────────────
+reference_papers/*.txt
+
+# ── Python ───────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# ── Jupyter ──────────────────────────────────────────────────────
+.ipynb_checkpoints/
+
+# ── OS / Editor ──────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -15,7 +15,7 @@ This is a scientific research project investigating the use of AI/ML techniques 
 At the start of every session, do the following automatically:
 1. Check `notes/` for any existing session notes or paper summaries
 2. Check `exports/` for any existing drafts or comparison tables
-3. Check `papers/detection/` and `papers/datasets/` for any PDF files
+3. Check `reference_papers/` for any PDF/TXT reference papers (this is the primary paper storage directory)
 4. Report what you find: "I found X notes, Y papers, Z exports" so the user knows the current state
 
 ## Available Tools (Academic Research Skills Plugin)
@@ -59,8 +59,7 @@ When working in this project, you are a scientific research assistant. You help 
 ## Directory Structure
 
 ```
-papers/detection/   ← PDF papers about detection methods
-papers/datasets/    ← PDF papers about network datasets
+reference_papers/   ← PRIMARY: all reference PDFs and extracted TXTs (ARP spoofing, ML, NIDS)
 notes/              ← Research notes and session summaries
 exports/            ← Paper comparisons, draft sections, final outputs
 ARS-GUIDE.md        ← Full guide for using the ARS plugin (read this for command details)
@@ -71,11 +70,20 @@ USAGE.md            ← Manual prompt examples for common tasks
 
 Update this section manually after each work session.
 
-**Current status:** Not started
-**Method decided:** (not yet)
-**Dataset decided:** (not yet)
-**Papers collected:** 0
-**Sections drafted:** none
+**Current status (2026-06-11):** PIVOTED. Original 3-class "VM-aware RF reduces VM false positives" thesis is DEAD (B4=0/455 VM→ATTACK refuted the premise; behavioral RF fails cross-tool). Validity experiments done; ready to write under **Framing A**.
+**Thesis (Framing A — chosen):** behavioral ARP-spoofing features encode the attack's MANIFESTATION (tool × deployment context), not an invariant → leakage-free evaluation reveals poor generalization. Headline rests on robust experiments; per-tool recall is supporting-only (unstable). Plan + evidence map: `notes/paper-outline-v3-pivot.md`.
+**Method:** binary ATTACK-vs-benign RF; leave-one-tool-out (4 true tools) + same-tool cross-context + network binding-conflict detector as complement. Positioned vs ARProof (JNCA 2026) which did cross-DATASET, not cross-TOOL/context.
+**Dataset:** VMware testbed, 2578 windows (S1–S11, step=10) + features_step30.csv (non-overlap robustness). S11 (bettercap isolated) captured 2026-06-11.
+**Papers collected:** 26 (in `reference_papers/`; pivot-related list in `reference_papers/_pivot_related_work.md`).
+**Paper status:** DRAFTED + reviewed. Full ARS pipeline run (write→integrity→5-reviewer review→revise→re-review→final integrity→process summary). Final content = `exports/paper-draft-v2.md` (+ paper-final.docx). All 17 citations verified vs source PDFs. Remaining: PDF via IEEEtran on Overleaf (no local LaTeX engine). Review trail + process record in `exports/`.
+
+**Key measured results (Framing A, refined post-S11):** generalization is brittle & UNPREDICTABLE across tool AND context (behavioral features ≠ invariant). Generalizes only when a tool's discriminative feature is stable across the shift.
+- Leakage: random-split RF 0.999 / KNN 0.998 vs structured collapse → self-contained "reproduce-then-break".
+- Cross-context (same tool): arpspoof FRAGILE (isolated→busy 0.025, reverse 0.004) because its signal f2 is context-volatile; bettercap ROBUST (1.000/1.000) because its signal is context-stable. in-sample 1.000.
+- Cross-tool [A]: scapy 1.00 (rate), bettercap 0.99 (relational), arpspoof 0.099±0.198 (unstable), lowslow 0.012 (low-rate floor).
+- Feature class [D]: rate↔flood (scapy), relational↔conflict (bettercap); neither universal (relational blind to fake-OUI; rate blind to bettercap). lowslow defeats both.
+- Premise (§VI remark): VM→ATTACK = 0/455 ML (B4) vs 24.8% rule-based (B2).
+- Full history: notes/project-log.md. Scripts: loto_cross_tool.py, w2_g5_investigate.py, full_study_eval_v2.py.
 
 <!-- Update the above after each session -->
 

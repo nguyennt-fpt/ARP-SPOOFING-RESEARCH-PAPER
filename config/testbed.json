@@ -1,0 +1,34 @@
+{
+  "_comment": "Testbed MAC role configuration. Edit this file to add new hosts.",
+  "_labels": { "0": "NORMAL", "1": "NORMAL_VM", "2": "ATTACK" },
+
+  "mac_roles": {
+    "00:0c:29:21:af:07": { "label": 0, "name": "VM-Victim",   "ip": "192.168.3.100", "note": "Observer/capture host" },
+    "00:50:56:c0:00:01": { "label": 0, "name": "Win-Host",    "ip": "192.168.3.1",   "note": "Windows host / VMnet1 gateway" },
+    "00:0c:29:90:95:30": { "label": 1, "name": "VM-Guest",    "ip": "192.168.3.101", "note": "Legitimate VM with lifecycle events" },
+    "00:0c:29:a6:71:5e": { "label": 2, "name": "VM-Attacker", "ip": "192.168.3.102", "note": "Kali Linux attacker" },
+    "00:14:22:01:23:45": { "label": 2, "name": "S4-FakeOUI",  "ip": "192.168.3.102", "note": "S4 only — Scapy spoofed Dell OUI; F6=0 for these windows" },
+    "00:0c:29:83:e5:19": { "label": 0, "name": "VM-Host2",   "ip": "192.168.3.103", "note": "Second NORMAL host — workstation traffic" },
+    "00:0c:29:e8:c2:2d": { "label": 1, "name": "VM-Guest2",  "ip": "192.168.3.104", "note": "Second NORMAL_VM — TEST-only (S8, S9), not in train: tests generalization to an unseen VM instance" }
+  },
+
+  "pending": {
+    "_instruction": "All testbed hosts added. No pending hosts."
+  },
+
+  "vm_ips": {
+    "victim":   "192.168.3.100",
+    "guest":    "192.168.3.101",
+    "guest2":   "192.168.3.104",
+    "attacker": "192.168.3.102",
+    "host2":    "192.168.3.103",
+    "gateway":  "192.168.3.1"
+  },
+
+  "capture": {
+    "interface": "ens33",
+    "window_seconds": 30,
+    "step_seconds": 10,
+    "min_packets_per_window": 3
+  }
+}

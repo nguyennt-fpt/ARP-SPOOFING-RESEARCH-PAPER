@@ -1,9 +1,32 @@
-# ── Dataset / pcap files ──────────────────────────────────────────
-# Large binary captures — do not commit, share via external storage
+# ── Dataset / pcap / CSV ──────────────────────────────────────────
+# Large binary captures and extracted CSVs — share via external storage
 data/
+
+# ── Reference PDFs ────────────────────────────────────────────────
+# Copyrighted papers — do not redistribute via git
+reference_papers/*.pdf
 
 # ── Extracted text from PDFs (generated, not source) ─────────────
 reference_papers/*.txt
+
+# ── Generated binary outputs ──────────────────────────────────────
+# Regeneratable: .docx from paper-draft-v2.md, .pdf from paper.tex
+exports/*.docx
+exports/*.pdf
+exports/~$*
+
+# ── Microsoft Office temp lock files ─────────────────────────────
+~$*
+
+# ── CodeGraph index (auto-generated, not source) ─────────────────
+.codegraph/
+
+# ── Claude Code local settings ────────────────────────────────────
+.claude/
+
+# ── Internal tool files ───────────────────────────────────────────
+system-prompt.txt
+project-overview*.html
 
 # ── Python ───────────────────────────────────────────────────────
 __pycache__/

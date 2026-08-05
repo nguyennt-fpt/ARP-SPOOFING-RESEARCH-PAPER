@@ -50,6 +50,8 @@ STEP     = int(_capture.get("step_seconds", 10))
 for i, arg in enumerate(sys.argv[1:]):
     if arg == "--step" and i + 2 < len(sys.argv):
         STEP = int(sys.argv[i + 2])
+    if arg == "--window" and i + 2 < len(sys.argv):
+        WINDOW = int(sys.argv[i + 2])
 
 DATA_DIR = os.path.join(ROOT, "data", "full_study")
 

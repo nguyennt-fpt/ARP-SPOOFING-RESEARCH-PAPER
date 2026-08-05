@@ -105,9 +105,20 @@ def main():
     tools = list(TOOLS.keys())
 
     n = len(df)
+    # Infer the actual extraction step from window_start deltas (per scenario) rather
+    # than assuming the 2/3-overlap (step=10) config — a non-overlapping (step=30)
+    # CSV has no such leakage and n_eff should equal n, not n/3. Diff on the UNIQUE
+    # window_start values per scenario (many rows share a window_start, one per MAC).
+    WINDOW = 30
+    diffs = pd.concat([
+        g.dropna().drop_duplicates().sort_values().diff().dropna()
+        for _, g in df.groupby("scenario")["window_start"]
+    ])
+    inferred_step = int(diffs.mode().iloc[0]) if len(diffs) else WINDOW
+    n_eff = int(round(n * min(inferred_step, WINDOW) / WINDOW))
     print("=" * 74)
     print(f"Cross-tool + cross-context study | csv={os.path.basename(args.csv)} | seeds={seeds}")
-    print(f"  windows n={n} (n_eff ~ {n//3} after 2/3 overlap) | benign={len(benign)}")
+    print(f"  windows n={n} (step={inferred_step}s -> n_eff ~ {n_eff}) | benign={len(benign)}")
     print(f"  TRUE-tool attack windows: {tool_atk['tool'].value_counts().to_dict()}")
     print("=" * 74)
 
@@ -191,8 +202,13 @@ def main():
                 if src == dst:
                     continue
                 mu, sd = fit_recall(ben_tr, pools[src], pools[dst], ALL_FEATS, seeds)
+                # Wilson 95% CI on seed-42 detection count (same convention as [A])
+                m = rf(42).fit(pd.concat([ben_tr[ALL_FEATS], pools[src][ALL_FEATS]]),
+                               np.r_[np.zeros(len(ben_tr)), np.ones(len(pools[src]))])
+                det = int((m.predict(pools[dst][ALL_FEATS]) == 1).sum())
+                lo, hi = wilson_ci(det, len(pools[dst]))
                 print(f"  {tool}: train {src}({len(pools[src])}) -> test {dst}({len(pools[dst])}): "
-                      f"recall={mu:.3f}±{sd:.3f}   (in-sample {src}->{src}={in_mu:.3f})")
+                      f"recall={mu:.3f}±{sd:.3f} CI[{lo:.3f},{hi:.3f}]   (in-sample {src}->{src}={in_mu:.3f})")
 
     print("\n" + "=" * 74)
     print("Framing A: G3 high + [B] inversion + [E] same-tool cross-context ~0 (in-sample 1.0)")

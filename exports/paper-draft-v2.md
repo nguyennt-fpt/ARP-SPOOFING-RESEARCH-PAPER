@@ -1,6 +1,6 @@
 # Behavioral ML for ARP-Spoofing Detection Learns the Attack's Manifestation: Cross-Tool and Cross-Context Generalization Is Predictable from Feature Stability
 
-**Nguyen Thanh Nguyen, Tran Anh Son, Pham Le Duy, Nguyen Xuan Hieu**
+**NGUYEN Thanh Nguyen**
 
 ## Abstract
 
@@ -36,15 +36,15 @@ We deliberately scope this as a measurement and methodology study on a single co
 | Work | Data source(s) | Split | #Attack tools | Reported |
 |---|---|---|---|---|
 | Sumanasekara 2025 [Sumanasekara2025] | CIC-IoT (single) | random 80/20 | 1 | KNN 0.94 |
-| Majumder 2024 [Majumder2024] | own lab (single) | k-fold CV + holdout | 1 (Scapy) | ~0.99 |
-| Alsaaidah 2024 [Alsaaidah2024] | IoTID20 (single) | random | 1 (Nmap) | RF ~0.97 |
+| Majumder 2025 [Majumder2024] | own lab (single) | k-fold CV + holdout | 1 (custom script) | ~0.99 |
+| Alsaaidah 2024 [Alsaaidah2024] | IoTID20 (single) | random | 1 (Nmap) | RF ~0.997 |
 | Alani 2023 (ARP-PROBE) [Alani2023] | IoT (single style) | stratified 75/25 + 10-fold | 1 | ~1.00 |
 | Ali 2025 [Ali2025] | CICIDS2017 + sim | random | 1 (Scapy/Mininet) | ~0.97 |
 | *This work* | *own testbed* | *leave-one-tool-out + cross-context* | *4* | *see §V* |
 
-The load-bearing column is **#Attack tools**: every prior work trains and tests on a single attack-generation source, so none evaluates cross-tool generalization. Split labels are as reported by each paper (or, where not stated explicitly, the standard random split); per-paper figures were verified against the source PDFs.
+The load-bearing column is **#Attack tools**: every prior work generates attack traffic from a single tool/method and evaluates within that same attack-generation style — Alani *et al.* [Alani2023] additionally validate a trained model on a second IoT dataset, but do not vary the attack tool or hold the network constant — so none evaluates cross-tool generalization with the network held fixed, which is the gap this paper addresses. Split labels are as reported by each paper (or, where not stated explicitly, the standard random split); per-paper figures were verified against the source PDFs.
 
-**Evaluation pitfalls and generalization.** Sommer and Paxson's critique [SommerPaxson2010] and Arp *et al.*'s pitfall taxonomy [Arp2022] frame the problem; Bouke and Abdullah and Apicella *et al.* document how preprocessing/sampling leakage inflates IDS accuracy [Bouke2023], [Apicella2025], an instance of the broader leakage-driven reproducibility crisis in ML-based science [Kapoor2023]. Apruzzese *et al.* and Cantone *et al.* quantify the within- vs. cross-dataset gap for NIDS [Apruzzese2022], [Cantone2024]; Wang *et al.* study feature distribution shift mitigation [Wang2024]. Our work specializes this literature to ARP and to the *tool* and *context* axes, and supplies a feature-level, *predictive* mechanism rather than only an aggregate accuracy drop.
+**Evaluation pitfalls and generalization.** Sommer and Paxson's critique [SommerPaxson2010] and Arp *et al.*'s pitfall taxonomy [Arp2022] frame the problem; Bouke and Abdullah [Bouke2023] and Apicella *et al.* [Apicella2025] document how preprocessing/sampling leakage inflates IDS accuracy, an instance of the broader leakage-driven reproducibility crisis in ML-based science [Kapoor2023]. Apruzzese *et al.* and Cantone *et al.* quantify the within- vs. cross-dataset gap for NIDS [Apruzzese2022], [Cantone2024]; Wang *et al.* study feature distribution shift mitigation [Wang2024]. Our work specializes this literature to ARP and to the *tool* and *context* axes, and supplies a feature-level, *predictive* mechanism rather than only an aggregate accuracy drop.
 
 **Rule-based and relational detection.** A long line of work validates IP–MAC bindings rather than learning behavior: secure-ARP designs that cryptographically authenticate bindings [Bruschi2003], arpwatch/Dynamic ARP Inspection, SDN-based consistency checks [Girdler2021], and OpenWrt-based detectors. Jeong *et al.*'s ASD notes that legitimate virtual-machine (VM) guest traffic causes false positives for binding-style detectors and resolves it with association/ARP/DHCP tables [Jeong2022]. ARProof correlates ARP with DHCP to maintain an *authoritative* binding and reports 100% detection, while listing dual-forge (forging both IP and MAC) as an open limitation [ARProof2026]. Section VI refines *why* the authoritative (DHCP) anchor is what matters.
 
@@ -67,7 +67,7 @@ The load-bearing column is **#Attack tools**: every prior work trains and tests 
 
 ## IV. Experimental Setup
 
-Feature extraction is config-driven (`full_study_extract.py`); evaluation is in `loto_cross_tool.py`. We report mean ± standard deviation across five seeds (42–46). **These seed-based intervals quantify *model* variance only; the dominant uncertainty here is the single testbed and four tools, which no such interval captures**—we therefore treat all conclusions as hypotheses scoped to the studied configuration. Because windows overlap by 2/3, the 2,578 windows correspond to an effective sample size n_eff ≈ n/3 ≈ 859; we re-extract at a non-overlapping 30 s step (846 windows) and confirm all conclusions hold (Section V-G). Benign false-alarm rate is measured on held-out benign windows.
+Feature extraction is config-driven (`full_study_extract.py`); evaluation is in `loto_cross_tool.py`. We report mean ± standard deviation across five seeds (42–46). **These seed-based intervals quantify *model* variance only; the dominant uncertainty here is the single testbed and four tools, which no such interval captures**—we therefore treat all conclusions as hypotheses scoped to the studied configuration. Because windows overlap by 2/3, the 2,578 windows correspond to an effective sample size n_eff ≈ n/3 ≈ 859; we re-extract at a non-overlapping 30 s step (869 windows, including S11) and confirm all conclusions hold (Section V-G). Benign false-alarm rate is measured on held-out benign windows.
 
 ---
 
@@ -86,16 +86,18 @@ Under a random 80/20 split on our testbed, the Random Forest reaches **0.999 ± 
 | arpspoof | 0.099 ± 0.198 *(unstable — see note)* | 0.000 |
 | low-and-slow | **0.012 ± 0.000** | 0.000 |
 
-Generalization is neither uniformly poor nor uniformly good. **Note on arpspoof:** its held-out recall is configuration-unstable (0.099 under a 70/30 benign split, 0.198 under full-benign training, 0.00 at seed 42); we therefore do not treat it as a headline result and report it only as a sensitivity observation. Benign false alarms are zero throughout, so the variation is in attack recall, not over-alerting. Sections C–D explain the structure behind this table.
+Generalization is neither uniformly poor nor uniformly good. **Note on arpspoof:** its held-out recall is not merely noisy but bimodal across seeds — under a 70/30 benign split, 4 of 5 seeds give recall ≈ 0 (seed 42: 0.00) and one seed (44) gives recall ≈ 0.50, yielding the reported 0.099 ± 0.198; training on the full benign set instead of a 70/30 split shifts this to 0.297 ± 0.243 (3 of 5 seeds ≈ 0.50). We therefore do not treat it as a headline result and report it only as a sensitivity observation: recall switches between two attractors (near-0 and near-0.5) rather than varying smoothly. Benign false alarms are zero throughout, so the variation is in attack recall, not over-alerting. Sections C–D explain the structure behind this table.
 
 ### C. Same tool, different context: fragile vs. robust
 
 | Tool | train isolated → test busy | train busy → test isolated | in-sample |
 |---|---|---|---|
-| arpspoof | **0.025** | **0.004** | 1.000 |
-| bettercap | **1.000** | **1.000** | 1.000 |
+| arpspoof | **0.025** [0.009,0.072] | **0.004** [0.001,0.024] | 1.000 |
+| bettercap | **1.000** [0.967,1.000] | **1.000** [0.932,1.000] | 1.000 |
 
-The identical arpspoof command, learned in an isolated network, is almost undetectable in a busy one (and vice versa), whereas bettercap is fully context-robust. Seed variance is ≈ 0 in every cell; the small per-cell counts (S11 = 53, S9 = 118 attack windows) are noted as a precision caveat. This is the paper's sharpest controlled result: *the same attack defeats a model trained on its own command, purely because the surrounding network changed*—but the effect is tool-specific, which Section D explains and renders predictable.
+*(Bracketed values are Wilson 95% CI, seed 42, on the held-out detection count.)*
+
+The identical arpspoof command, learned in an isolated network, is almost undetectable in a busy one (and vice versa), whereas bettercap is fully context-robust. Seed variance is ≈ 0 in every cell; the small per-cell counts (S11 = 53, S9 = 118 attack windows) are reflected directly in the Wilson intervals above — even at the S11-limited n=53 cell, the lower bound stays at 0.932, so the small sample does not itself explain the robustness result. This is the paper's sharpest controlled result: *the same attack defeats a model trained on its own command, purely because the surrounding network changed*—but the effect is tool-specific, which Section V-D explains and renders predictable.
 
 ### D. Mechanism: feature stability predicts transfer
 
@@ -135,6 +137,8 @@ A simplified window-level binding-conflict rule (flag if ≥2 MACs claim one IP)
 | S11 bettercap | isolated | **1.00** | 0.02 | 1.00 |
 | S5/S6 arpspoof | isolated | 0.00 | 0.01 | **0.01** |
 
+*(RF recall per scenario is drawn from the protocol that holds that scenario out: leave-one-tool-out for S4 and S10 — Table in §V-B; same-tool cross-context for S3, S9, S11, and S5/S6 — Table in §V-C.)*
+
 Conflict false-alarm is **0.000 on all attack-free scenarios** (S1/S2/S7/S8), including VM lifecycle. But the conflict rule catches every **busy** scenario and misses every **isolated** one, because it requires the legitimate owner to emit a competing claim in the same window—absent when the victim is quiet. So the relational signal is *also* context-dependent, on a different mechanism than behavioral ML. The hybrid (behavioral ∨ conflict) covers five of seven scenarios but **both components fail on arpspoof-isolated** (S5/S6), and low-rate is caught only because S10 happened to be busy. Two caveats: (1) the conflict rule is window-level—it flags *that* a conflict exists, not *which* MAC is the attacker, so during an active attack it flags the whole window; (2) it is a simplified rule, not ARProof's DHCP-anchored method.
 
 ### F. VM traffic is a false-alarm source for rules, not for ML
@@ -150,7 +154,9 @@ We report this as a corrective remark consistent with Jeong *et al.* [Jeong2022]
 
 ### G. Robustness
 
-Re-extracting at a non-overlapping 30 s step (846 windows, n_eff ≈ 282) reproduces every conclusion: random-split accuracy stays ~0.996, the low-and-slow floor and arpspoof context-fragility persist, and the feature inversion is unchanged.
+Re-extracting at a non-overlapping 30 s step (869 windows, including S11) reproduces every conclusion, this time including the S11-dependent cross-context results: with no overlap, n_eff = n = 869 (the n_eff ≈ n/3 correction applies only to the 2/3-overlapping step-10 extraction, not here). Random-split accuracy stays at 0.997 ± 0.003, the low-and-slow floor persists (LOTO recall 0.034), the feature inversion is unchanged (F2: 0.939 isolated → 0.000 busy), arpspoof context-fragility persists (0.025 / 0.000), and bettercap context-robustness also persists (1.000 / 1.000, Wilson CI down to [0.832,1.000] at the smaller step-30 S11 test sample, n=19).
+
+We additionally test robustness to the window length itself, re-extracting at WINDOW ∈ {15, 60} s with STEP scaled to preserve the 2/3 overlap (5 s and 20 s, respectively). arpspoof's F2 context-inversion persists at both settings (WINDOW=15 s: 0.905 → 0.127; WINDOW=60 s: 0.967 → 0.000; cf. 0.95 → 0.00 at WINDOW=30 s), confirming the central mechanism of Section V-D is not an artifact of the specific window length chosen. The low-and-slow floor is likewise confirmed at WINDOW=60 s (LOTO recall 0.009 ± 0.005, n=87, close to the WINDOW=30 s value of 0.012). At WINDOW=15 s, however, the ~8 pkt/min attacker rarely clears MIN_PKTS=3 within a 15 s span, leaving only n=2 surviving attack windows—too few for any conclusion, and direct evidence for why WINDOW=30 s was chosen: it is close to the minimum window length at which the slowest adversary studied remains observable at all.
 
 ---
 
@@ -160,7 +166,7 @@ Re-extracting at a non-overlapping 30 s step (846 windows, n_eff ≈ 282) reprod
 
 **Why authoritative bindings, not "relational features," are the answer.** Section V-E shows that an *observed-ARP* conflict signal is itself context-dependent: it needs the victim to emit a competing claim. Both paradigms thus fail in different regions of the tool×context space, and combining them still leaves a gap (arpspoof-isolated). What removes the context-dependence is not "relational vs. rate" but an *authoritative* binding source: ARProof's DHCP anchor works precisely because it does not need the victim to emit ARP [ARProof2026]. Our contribution refines the motivation for DHCP-anchored detection by identifying the failure both behavioral ML and observed-ARP conflict share. This connects to causal/invariant-feature learning, where robustness comes from features whose relationship to the label is stable across environments rather than from in-distribution predictive power.
 
-**Limitations.** (1) Single testbed, single hypervisor, four tools; the cross-context axis rests on two tools (one fragile, one robust). We therefore present the feature-stability mechanism as a hypothesis with first evidence, scoped to the studied configuration, not a general law. (2) Per-tool arpspoof recall is configuration-unstable and is reported as supporting evidence only. (3) Seed intervals capture model variance, not testbed variance; per-cell counts are small (S11 = 53, low-rate = 85). (4) The conflict detector is a simplified window-level rule, not a reimplementation of ARProof; we use it to characterize complementarity and the shared context-dependence, not to claim a detector. (5) Low-rate ARP spoofing defeats every detector we tested and remains open. (6) Labeling is by MAC role; a sensitivity check found no benign-label contamination on attack-free traffic (FA 0.000).
+**Limitations.** (1) Single testbed, single hypervisor, four tools; the cross-context axis rests on two tools (one fragile, one robust). We therefore present the feature-stability mechanism as a hypothesis with first evidence, scoped to the studied configuration, not a general law. (2) Per-tool arpspoof recall is configuration-unstable and is reported as supporting evidence only. (3) Seed intervals capture model variance, not testbed variance; per-cell counts are small (S11 = 53, low-rate = 85). (4) The conflict detector is a simplified window-level rule, not a reimplementation of ARProof; we use it to characterize complementarity and the shared context-dependence, not to claim a detector. (5) Low-rate ARP spoofing defeats every detector we tested and remains open. (6) Labeling is by MAC role; a sensitivity check found no benign-label contamination on attack-free traffic (FA 0.000). (7) A window-size robustness check confirms the central mechanism (F2 context-inversion, Section V-D) and the low-rate floor persist at WINDOW ∈ {15, 60} s, but the detailed sensitivity of feature-class dominance (RATE vs. RELATIONAL) to window length is not fully characterized and is left to future work.
 
 ---
 
@@ -176,18 +182,18 @@ Behavioral ML for ARP-spoofing detection does not learn an invariant of the atta
 
 - [Sumanasekara2025] S. G. Sumanasekara and D. V. D. S. Abeysinghe, "Machine Learning-Based Detection of ARP Spoofing Attacks Using Behavioral Analysis," *Proc. Int. Research Conf. on Smart Computing and Systems Engineering (SCSE)*, IEEE, 2025, DOI 10.1109/SCSE65633.2025.11030930.
 - [ARProof2026] M. M. Rahman, F. Bouhafs, S. A. Hoseini, and F. den Hartog, "ARProof: A cross-protocol approach to detect and mitigate ARP-spoofing attacks in smart home networks," *J. Network and Computer Applications*, vol. 246, art. 104396, 2026, DOI 10.1016/j.jnca.2025.104396.
-- [SommerPaxson2010] R. Sommer and V. Paxson, "Outside the Closed World: On Using Machine Learning for Network Intrusion Detection," *IEEE Symposium on Security and Privacy*, 2010, pp. 305–316.
-- [Arp2022] D. Arp, E. Quiring, F. Pendlebury, A. Warnecke, F. Pierazzi, C. Wressnegger, L. Cavallaro, and K. Rieck, "Dos and Don'ts of Machine Learning in Computer Security," *USENIX Security Symposium*, 2022.
-- [Kapoor2023] S. Kapoor and A. Narayanan, "Leakage and the Reproducibility Crisis in Machine-Learning-Based Science," *Patterns*, vol. 4, no. 9, art. 100804, 2023 (arXiv:2207.07048).
-- [Apruzzese2022] G. Apruzzese, L. Pajola, and M. Conti, "The Cross-evaluation of Machine Learning-based Network Intrusion Detection Systems," *IEEE Transactions on Network and Service Management*, 2022.
-- [Cantone2024] M. Cantone, C. Marrocco, and A. Bria, "On the Cross-Dataset Generalization of Machine Learning for Network Intrusion Detection," arXiv:2402.10974, 2024.
-- [Jeong2022] Y. Jeong, H. Kim, and H. J. Jo, "ASD: ARP Spoofing Detector Using OpenWrt," *Security and Communication Networks*, 2022.
-- [Bouke2023] M. A. Bouke and A. Abdullah, "An empirical study of pattern leakage impact during data preprocessing on machine learning-based intrusion detection models reliability," *Expert Systems with Applications*, vol. 230, art. 120715, 2023.
-- [Apicella2025] A. Apicella, F. Isgrò, and R. Prevete, "Don't Push the Button! Exploring Data Leakage Risks in Machine Learning and Transfer Learning," *Artificial Intelligence Review* (Springer), 2025, DOI 10.1007/s10462-025-11326-3.
-- [Wang2024] W. Wang, H. Yang, C. Meinel, H. Y. Özkan, C. Bermudez Serna, and C. Mas-Machuca, "Feature Distribution Shift Mitigation with Contrastive Pretraining for Intrusion Detection," IEEE, 2024.
 - [Majumder2024] S. Majumder, M. K. Deb Barma, and A. Saha, "ARP spoofing detection using machine learning classifiers: an experimental study," *Knowledge and Information Systems*, vol. 67, pp. 727–766, 2025, DOI 10.1007/s10115-024-02219-y.
-- [Alsaaidah2024] A. Alsaaidah, O. Almomani, *et al.*, "ARP Spoofing Attack Detection Model in IoT Networks Using Machine Learning: Complexity vs. Accuracy," *Journal of Applied Data Sciences*, vol. 5, no. 4, pp. 1850–1860, 2024.
-- [Alani2023] M. M. Alani, A. Awad, and E. Barka, "ARP-PROBE: An ARP spoofing detector for Internet of Things," *Internet of Things*, vol. 23, art. 100861, 2023.
-- [Ali2025] A. Ali *et al.*, "Intelligent ARP Spoofing Detection using Multi-layered Machine Learning Techniques for IoT Networks," arXiv:2507.21087, 2025.
-- [Girdler2021] T. Girdler and V. G. Vassilakis, "Implementing an intrusion detection and prevention system using Software-Defined Networking: Defending against ARP spoofing attacks and blacklisted MAC addresses," *Computers & Electrical Engineering*, 2021.
-- [Bruschi2003] D. Bruschi, A. Ornaghi, and E. Rosti, "S-ARP: a Secure Address Resolution Protocol," *Annual Computer Security Applications Conference (ACSAC)*, 2003, pp. 66–74.
+- [Alsaaidah2024] A. Alsaaidah, O. Almomani, *et al.*, "ARP Spoofing Attack Detection Model in IoT Networks Using Machine Learning: Complexity vs. Accuracy," *Journal of Applied Data Sciences*, vol. 5, no. 4, pp. 1850–1860, 2024, DOI 10.47738/jads.v5i4.374.
+- [Alani2023] M. M. Alani, A. I. Awad, and E. Barka, "ARP-PROBE: An ARP spoofing detector for Internet of Things networks using explainable deep learning," *Internet of Things*, vol. 23, art. 100861, 2023, DOI 10.1016/j.iot.2023.100861.
+- [Ali2025] A. Ali, M. Husain, and P. Hans, "Intelligent ARP Spoofing Detection using Multi-layered Machine Learning Techniques for IoT Networks," arXiv:2507.21087, 2025, DOI 10.48550/arXiv.2507.21087.
+- [SommerPaxson2010] R. Sommer and V. Paxson, "Outside the Closed World: On Using Machine Learning for Network Intrusion Detection," *IEEE Symposium on Security and Privacy*, 2010, pp. 305–316, DOI 10.1109/SP.2010.25.
+- [Arp2022] D. Arp, E. Quiring, F. Pendlebury, A. Warnecke, F. Pierazzi, C. Wressnegger, L. Cavallaro, and K. Rieck, "Dos and Don'ts of Machine Learning in Computer Security," *USENIX Security Symposium*, 2022, pp. 3971–3988, DOI 10.48550/arXiv.2010.09470.
+- [Kapoor2023] S. Kapoor and A. Narayanan, "Leakage and the Reproducibility Crisis in Machine-Learning-Based Science," *Patterns*, vol. 4, no. 9, art. 100804, 2023, DOI 10.1016/j.patter.2023.100804 (arXiv:2207.07048).
+- [Apruzzese2022] G. Apruzzese, L. Pajola, and M. Conti, "The Cross-evaluation of Machine Learning-based Network Intrusion Detection Systems," *IEEE Transactions on Network and Service Management*, vol. 19, no. 4, pp. 5152–5169, 2022, DOI 10.1109/TNSM.2022.3157344.
+- [Cantone2024] M. Cantone, C. Marrocco, and A. Bria, "Machine Learning in Network Intrusion Detection: A Cross-Dataset Generalization Study," *IEEE Access*, vol. 12, pp. 144489–144508, 2024, DOI 10.1109/ACCESS.2024.3472907.
+- [Bouke2023] M. A. Bouke and A. Abdullah, "An empirical study of pattern leakage impact during data preprocessing on machine learning-based intrusion detection models reliability," *Expert Systems with Applications*, vol. 230, art. 120715, 2023, DOI 10.1016/j.eswa.2023.120715.
+- [Apicella2025] A. Apicella, F. Isgrò, and R. Prevete, "Don't Push the Button! Exploring Data Leakage Risks in Machine Learning and Transfer Learning," *Artificial Intelligence Review* (Springer), 2025, DOI 10.1007/s10462-025-11326-3.
+- [Wang2024] W. Wang, H. Yang, C. Meinel, H. Y. Özkan, C. Bermudez Serna, and C. Mas-Machuca, "Feature Distribution Shift Mitigation with Contrastive Pretraining for Intrusion Detection," in *Proc. IEEE Int. Conf. Machine Learning for Communication and Networking (ICMLCN)*, Stockholm, Sweden, 2024, DOI 10.1109/ICMLCN59089.2024.10624758.
+- [Bruschi2003] D. Bruschi, A. Ornaghi, and E. Rosti, "S-ARP: a Secure Address Resolution Protocol," *Annual Computer Security Applications Conference (ACSAC)*, 2003, pp. 66–74, DOI 10.1109/CSAC.2003.1254311.
+- [Girdler2021] T. Girdler and V. G. Vassilakis, "Implementing an intrusion detection and prevention system using Software-Defined Networking: Defending against ARP spoofing attacks and blacklisted MAC addresses," *Computers & Electrical Engineering*, vol. 90, art. 106990, 2021, DOI 10.1016/j.compeleceng.2021.106990.
+- [Jeong2022] Y. Jeong, H. Kim, and H. J. Jo, "ASD: ARP Spoofing Detector Using OpenWrt," *Security and Communication Networks*, vol. 2022, art. 2196998, 2022, DOI 10.1155/2022/2196998.

@@ -43,3 +43,11 @@ venv/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# ── Internal docs (not for publishing) ────────────────────────────
+.gitignore
+AGENTS.md
+ARS-GUIDE.md
+CLAUDE.md
+SETUP.md
+USAGE.md

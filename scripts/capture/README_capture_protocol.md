@@ -68,6 +68,7 @@ data/full_study/
   s8_vm_restart.pcap
   s9_mixed.pcap
   s10_low_and_slow.pcap
+  s11_bettercap_isolated.pcap
 ```
 
 ---
@@ -263,7 +264,7 @@ bash scripts/capture/tshark_capture.sh s6_arpspoof_bidir 1200
 bash scripts/capture/vm_attacker_s6.sh 1180
 ```
 
-Wait 10 minutes. Transfer pcap.
+Wait 20 minutes. Transfer pcap.
 
 ---
 
@@ -380,5 +381,5 @@ python3 -m http.server 8888
 ```powershell
 # On Windows host, in project root:
 python scripts/full_study_extract.py
-python scripts/full_study_eval.py
+python scripts/loto_cross_tool.py
 ```
